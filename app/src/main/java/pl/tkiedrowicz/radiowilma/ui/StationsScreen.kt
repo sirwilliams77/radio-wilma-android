@@ -2,6 +2,9 @@
 // The code was written with the help of an AI assistant (Claude, Anthropic).
 package pl.tkiedrowicz.radiowilma.ui
 
+import androidx.compose.ui.platform.LocalContext
+import pl.tkiedrowicz.radiowilma.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -65,6 +68,7 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf("") }
+    val ctx = LocalContext.current
     if (addOpen) {
         AddStationDialog(
             onAdd = { name, url ->
@@ -87,7 +91,7 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
                 info = ""
                 vm.fetchLogo(dialogStation) { ok ->
                     busy = false
-                    if (ok) dialogId = null else info = "Nie znaleziono logo tej stacji w katalogu."
+                    if (ok) dialogId = null else info = ctx.getString(R.string.logo_not_found)
                 }
             },
             onPick = {
@@ -105,19 +109,19 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
     }
 
     Column(Modifier.fillMaxSize().background(Background).padding(horizontal = 16.dp)) {
-        ScreenTitle("STACJE", "Twoje ulubione · " + favorites.size, Modifier.padding(top = 14.dp, bottom = if (favorites.isEmpty()) 12.dp else 4.dp))
-        ActionButton("Dodaj stację z adresu URL", { addOpen = true }, modifier = Modifier.fillMaxWidth())
+        ScreenTitle(stringResource(R.string.stations_title), stringResource(R.string.stations_sub, favorites.size), Modifier.padding(top = 14.dp, bottom = if (favorites.isEmpty()) 12.dp else 4.dp))
+        ActionButton(stringResource(R.string.btn_add_url), { addOpen = true }, modifier = Modifier.fillMaxWidth())
         if (favorites.isNotEmpty()) {
-            Text("Dotknij kółka przy stacji, aby ustawić jej logo.", color = p.label, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+            Text(stringResource(R.string.hint_tap_circle), color = p.label, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
             ActionButton(
-                if (busy) "Pobieram logo…" else "Pobierz brakujące logo z internetu",
+                if (busy) stringResource(R.string.fetching_logos) else stringResource(R.string.btn_fetch_missing),
                 {
                     if (!busy) {
                         busy = true
                         info = ""
                         vm.fetchMissingLogos { found, tried ->
                             busy = false
-                            info = if (tried == 0) "Wszystkie stacje mają już logo." else "Pobrano logo: " + found + " z " + tried + "."
+                            info = if (tried == 0) ctx.getString(R.string.logos_all) else ctx.getString(R.string.logos_found, found, tried)
                         }
                     }
                 },
@@ -132,9 +136,9 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Nie masz jeszcze ulubionych stacji", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
-                Text("Wyszukaj stację w katalogu i dodaj ją do listy.", color = p.label, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
-                ActionButton("Szukaj stacji", onSearch, filled = true)
+                Text(stringResource(R.string.none_fav), color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+                Text(stringResource(R.string.none_fav_hint), color = p.label, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp, bottom = 16.dp))
+                ActionButton(stringResource(R.string.btn_search_stations), onSearch, filled = true)
             }
         } else {
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -160,13 +164,13 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
                             Text(s.name, color = if (active) p.station else TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(s.meta, color = p.label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        RoundButton("Przesuń wyżej", { vm.moveFavorite(s, -1) }, size = 40.dp) {
+                        RoundButton(stringResource(R.string.cd_move_up), { vm.moveFavorite(s, -1) }, size = 40.dp) {
                             Icon(Icons.Filled.KeyboardArrowUp, contentDescription = null, tint = p.label)
                         }
-                        RoundButton("Przesuń niżej", { vm.moveFavorite(s, 1) }, size = 40.dp) {
+                        RoundButton(stringResource(R.string.cd_move_down), { vm.moveFavorite(s, 1) }, size = 40.dp) {
                             Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = p.label)
                         }
-                        RoundButton("Usuń z ulubionych", { vm.removeFavorite(s) }, size = 40.dp) {
+                        RoundButton(stringResource(R.string.cd_remove_fav), { vm.removeFavorite(s) }, size = 40.dp) {
                             Icon(Icons.Filled.Close, contentDescription = null, tint = p.label)
                         }
                     }
@@ -191,14 +195,14 @@ private fun LogoDialog(station: Station, hasLogo: Boolean, busy: Boolean, info: 
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("LOGO STACJI", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text(stringResource(R.string.dlg_logo_title), color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Text(station.name, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text("Logo jest zmniejszane i zapisywane tylko w aplikacji. Logo stacji należy do jej nadawcy.", color = p.label, fontSize = 12.sp)
-            ActionButton(if (busy) "Pobieram…" else "Pobierz logo z internetu", { if (!busy) onFetch() }, filled = true, modifier = Modifier.fillMaxWidth())
+            Text(stringResource(R.string.dlg_logo_note), color = p.label, fontSize = 12.sp)
+            ActionButton(if (busy) stringResource(R.string.downloading) else stringResource(R.string.btn_logo_fetch), { if (!busy) onFetch() }, filled = true, modifier = Modifier.fillMaxWidth())
             if (info.isNotEmpty()) Text(info, color = p.accent, fontSize = 12.sp)
-            ActionButton("Wybierz obraz z telefonu", onPick, modifier = Modifier.fillMaxWidth())
-            if (hasLogo) ActionButton("Usuń logo (wróć do inicjałów)", onRemove, modifier = Modifier.fillMaxWidth())
-            ActionButton("Anuluj", onDismiss, modifier = Modifier.fillMaxWidth())
+            ActionButton(stringResource(R.string.btn_logo_pick), onPick, modifier = Modifier.fillMaxWidth())
+            if (hasLogo) ActionButton(stringResource(R.string.btn_logo_remove), onRemove, modifier = Modifier.fillMaxWidth())
+            ActionButton(stringResource(R.string.btn_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -229,13 +233,13 @@ private fun AddStationDialog(onAdd: (String, String) -> Unit, onDismiss: () -> U
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("NOWA STACJA", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text(stringResource(R.string.dlg_new_title), color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("Nazwa, np. RMF FM", color = p.label) },
+                placeholder = { Text(stringResource(R.string.hint_name), color = p.label) },
                 shape = RoundedCornerShape(14.dp),
                 colors = fieldColors,
             )
@@ -244,13 +248,13 @@ private fun AddStationDialog(onAdd: (String, String) -> Unit, onDismiss: () -> U
                 onValueChange = { url = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("Adres strumienia (http://...)", color = p.label) },
+                placeholder = { Text(stringResource(R.string.hint_url), color = p.label) },
                 shape = RoundedCornerShape(14.dp),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 colors = fieldColors,
             )
-            ActionButton("Dodaj do ulubionych", { if (valid) onAdd(name.trim(), address) }, filled = true, modifier = Modifier.fillMaxWidth(), enabled = valid)
-            ActionButton("Anuluj", onDismiss, modifier = Modifier.fillMaxWidth())
+            ActionButton(stringResource(R.string.add_fav), { if (valid) onAdd(name.trim(), address) }, filled = true, modifier = Modifier.fillMaxWidth(), enabled = valid)
+            ActionButton(stringResource(R.string.btn_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
         }
     }
 }

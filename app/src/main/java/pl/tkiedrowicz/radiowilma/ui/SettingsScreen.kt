@@ -2,6 +2,8 @@
 // The code was written with the help of an AI assistant (Claude, Anthropic).
 package pl.tkiedrowicz.radiowilma.ui
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,16 +61,17 @@ import androidx.compose.ui.unit.sp
 import pl.tkiedrowicz.radiowilma.BuildConfig
 import pl.tkiedrowicz.radiowilma.MainViewModel
 
-enum class SettingsPage { LOOK, WEATHER, SLEEP, ABOUT }
+enum class SettingsPage { LOOK, WEATHER, SLEEP, LANGUAGE, ABOUT }
 
 @Composable
 fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, onExit: () -> Unit, onPage: (SettingsPage?) -> Unit) {
     when (page) {
         null -> SettingsHome(onPage, onExit)
-        SettingsPage.LOOK -> SubScreen("WYGLĄD", "Motywy kolorów", onBack = { onPage(null) }) { LookContent(vm) }
-        SettingsPage.WEATHER -> SubScreen("POGODA", "Miejscowość", onBack = { onPage(null) }) { WeatherContent(vm) }
-        SettingsPage.SLEEP -> SubScreen("WYŁĄCZNIK CZASOWY", "Zasypianie przy radiu", onBack = { onPage(null) }) { SleepContent(vm) }
-        SettingsPage.ABOUT -> SubScreen("O APLIKACJI", "Radio Wilma", onBack = { onPage(null) }) { AboutContent() }
+        SettingsPage.LOOK -> SubScreen(stringResource(R.string.page_look), stringResource(R.string.tile_look_sub), onBack = { onPage(null) }) { LookContent(vm) }
+        SettingsPage.WEATHER -> SubScreen(stringResource(R.string.page_weather), stringResource(R.string.page_weather_sub), onBack = { onPage(null) }) { WeatherContent(vm) }
+        SettingsPage.SLEEP -> SubScreen(stringResource(R.string.page_sleep), stringResource(R.string.tile_sleep_sub), onBack = { onPage(null) }) { SleepContent(vm) }
+        SettingsPage.LANGUAGE -> SubScreen(stringResource(R.string.page_language), stringResource(R.string.page_language_sub), onBack = { onPage(null) }) { LanguageContent(vm) }
+        SettingsPage.ABOUT -> SubScreen(stringResource(R.string.page_about), "Radio Wilma", onBack = { onPage(null) }) { AboutContent() }
     }
 }
 
@@ -76,12 +79,13 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, onExit: () -> Unit, o
 private fun SettingsHome(onPage: (SettingsPage?) -> Unit, onExit: () -> Unit) {
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().background(Background).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
-        ScreenTitle("USTAWIENIA", "Radio Wilma", Modifier.padding(top = 14.dp, bottom = 12.dp))
+        ScreenTitle(stringResource(R.string.settings_title), "Radio Wilma", Modifier.padding(top = 14.dp, bottom = 12.dp))
         val tiles = listOf(
-            Triple(SettingsPage.LOOK, "Wygląd", "Motywy kolorów"),
-            Triple(SettingsPage.WEATHER, "Pogoda", "Miejscowość na ekranie"),
-            Triple(SettingsPage.SLEEP, "Wyłącznik czasowy", "Zasypianie przy radiu"),
-            Triple(SettingsPage.ABOUT, "O aplikacji", "Wersja i licencje"),
+            Triple(SettingsPage.LOOK, stringResource(R.string.tile_look), stringResource(R.string.tile_look_sub)),
+            Triple(SettingsPage.WEATHER, stringResource(R.string.tile_weather), stringResource(R.string.tile_weather_sub)),
+            Triple(SettingsPage.SLEEP, stringResource(R.string.tile_sleep), stringResource(R.string.tile_sleep_sub)),
+            Triple(SettingsPage.LANGUAGE, stringResource(R.string.tile_language), stringResource(R.string.tile_language_sub)),
+            Triple(SettingsPage.ABOUT, stringResource(R.string.tile_about), stringResource(R.string.tile_about_sub)),
         )
         for (t in tiles) {
             val shape = RoundedCornerShape(14.dp)
@@ -98,9 +102,9 @@ private fun SettingsHome(onPage: (SettingsPage?) -> Unit, onExit: () -> Unit) {
                 Text(t.third, color = p.label, fontSize = 13.sp)
             }
         }
-        ActionButton("Wyjdź z aplikacji (zatrzymaj radio)", onExit, filled = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+        ActionButton(stringResource(R.string.btn_exit_stop), onExit, filled = true, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
         Text(
-            "Planowane w kolejnych wersjach: sterowanie radiem Wilma przez sieć, budzik, import i eksport listy stacji.",
+            stringResource(R.string.settings_planned),
             color = p.label, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp),
         )
     }
@@ -111,7 +115,7 @@ private fun SubScreen(title: String, subtitle: String, onBack: () -> Unit, conte
     val p = LocalPalette.current
     Column(Modifier.fillMaxSize().background(Background).padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
         Row(Modifier.padding(top = 8.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            RoundButton("Wstecz", onBack, size = 44.dp) {
+            RoundButton(stringResource(R.string.cd_back), onBack, size = 44.dp) {
                 Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = TextPrimary)
             }
             ScreenTitle(title, subtitle, Modifier.padding(start = 6.dp))
@@ -131,10 +135,10 @@ private fun LookContent(vm: MainViewModel) {
         Tile(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp)) {
                 Text("12:47", color = p.clock, fontSize = 42.sp, fontWeight = FontWeight.Bold)
-                Text("STACJA RADIOWA", color = p.label, fontSize = 10.sp, letterSpacing = 3.sp)
-                Text("Nazwa stacji", color = p.station, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Wykonawca", color = p.artist, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("Tytuł utworu", color = p.title, fontSize = 14.sp)
+                Text(stringResource(R.string.preview_station), color = p.label, fontSize = 10.sp, letterSpacing = 3.sp)
+                Text(stringResource(R.string.preview_station_name), color = p.station, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.preview_artist), color = p.artist, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.preview_title), color = p.title, fontSize = 14.sp)
                 Row(Modifier.padding(top = 8.dp).height(26.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
                     val hs = listOf(10, 18, 26, 14, 24, 16, 8, 20)
                     for (h in hs) {
@@ -148,14 +152,14 @@ private fun LookContent(vm: MainViewModel) {
                 }
             }
         }
-        Text("GOTOWE MOTYWY", color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
+        Text(stringResource(R.string.label_themes), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (t in Themes) {
-                Chip(t.name, t.name == selected, { vm.setTheme(t.name) })
+                Chip(themeLabel(t.name), t.name == selected, { vm.setTheme(t.name) })
             }
         }
         Text(
-            "Motyw zmienia kolory całej aplikacji. To te same motywy, które są w panelu WWW radia Wilma.",
+            stringResource(R.string.theme_note),
             color = p.label, fontSize = 12.sp,
         )
     }
@@ -172,8 +176,8 @@ private fun WeatherContent(vm: MainViewModel) {
             onValueChange = { city = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Miejscowość", color = p.label) },
-            placeholder = { Text("np. Gdańsk", color = p.label) },
+            label = { Text(stringResource(R.string.weather_city), color = p.label) },
+            placeholder = { Text(stringResource(R.string.weather_city_hint), color = p.label) },
             shape = RoundedCornerShape(14.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { vm.setWeatherPlace(city) }),
@@ -187,8 +191,8 @@ private fun WeatherContent(vm: MainViewModel) {
             ),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            ActionButton("Zapisz", { vm.setWeatherPlace(city) }, filled = true, enabled = !ui.busy)
-            ActionButton("Wyłącz pogodę", {
+            ActionButton(stringResource(R.string.btn_save), { vm.setWeatherPlace(city) }, filled = true, enabled = !ui.busy)
+            ActionButton(stringResource(R.string.btn_weather_off), {
                 city = ""
                 vm.setWeatherPlace("")
             })
@@ -207,7 +211,7 @@ private fun WeatherContent(vm: MainViewModel) {
         }
         if (ui.message.isNotEmpty()) Text(ui.message, color = p.label, fontSize = 13.sp)
         Text(
-            "Dane pogodowe: Open-Meteo.com (licencja CC BY 4.0). Pogoda odświeża się co 20 minut.",
+            stringResource(R.string.weather_credit),
             color = p.label, fontSize = 12.sp,
         )
     }
@@ -223,14 +227,14 @@ private fun SleepContent(vm: MainViewModel) {
         if (remaining != null) {
             val m = remaining / 60
             val s = remaining % 60
-            Text("Radio wyłączy się za " + m + ":" + s.toString().padStart(2, '0'), color = p.accent, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-            ActionButton("Anuluj wyłącznik", { vm.cancelSleepTimer() })
+            Text(stringResource(R.string.sleep_left, m, s), color = p.accent, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+            ActionButton(stringResource(R.string.btn_sleep_cancel), { vm.cancelSleepTimer() })
         } else {
-            Text("Po wybranym czasie odtwarzanie zostanie wstrzymane.", color = p.label, fontSize = 13.sp)
+            Text(stringResource(R.string.sleep_hint), color = p.label, fontSize = 13.sp)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (min in listOf(15, 30, 45, 60, 90, 120)) {
-                Chip(min.toString() + " min", false, { vm.startSleepTimer(min) })
+                Chip(stringResource(R.string.minutes_fmt, min), false, { vm.startSleepTimer(min) })
             }
         }
     }
@@ -243,23 +247,23 @@ private fun AboutContent() {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             OrbitLogo()
         }
-        Text("Radio Wilma na Androida", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-        Text("Wersja " + BuildConfig.VERSION_NAME, color = p.label, fontSize = 13.sp)
+        Text(stringResource(R.string.about_title), color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), color = p.label, fontSize = 13.sp)
         Text(
-            "Autor i właściciel projektu: Sir Williams, © 2026. Program jest wolnym oprogramowaniem na licencji GNU GPL v3 (pełny tekst w pliku LICENSE w kodzie źródłowym). Oprogramowanie jest dostarczane bez gwarancji.",
+            stringResource(R.string.about_author),
             color = TextPrimary, fontSize = 14.sp,
         )
         Text(
-            "Kod, dokumentacja i makieta powstały z pomocą asystenta AI (Claude, Anthropic); całość została zaprojektowana, przetestowana i jest wydawana przez autora.",
+            stringResource(R.string.about_ai),
             color = TextPrimary, fontSize = 14.sp,
         )
-        Text("ELEMENTY ZEWNĘTRZNE", color = p.label, fontSize = 11.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 6.dp))
+        Text(stringResource(R.string.about_ext_label), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 6.dp))
         for (line in listOf(
             "AndroidX Media3, Jetpack Compose, Kotlin: Apache-2.0",
             "OkHttp: Apache-2.0",
-            "Katalog stacji: radio-browser.info (dane społecznościowe, bez gwarancji; logo i nazwy stacji należą do nadawców)",
-            "Dane pogodowe: Open-Meteo.com, CC BY 4.0",
-            "Ikony pogody: wygenerowane z pomocą AI (Gemini, Google)",
+            stringResource(R.string.about_ext_stations),
+            stringResource(R.string.about_ext_weather),
+            stringResource(R.string.about_ext_icons),
         )) {
             Text("• " + line, color = p.label, fontSize = 13.sp)
         }
@@ -325,5 +329,42 @@ private fun OrbitLogo() {
             contentDescription = "Radio Wilma",
             modifier = Modifier.size(160.dp).clip(RoundedCornerShape(28.dp)),
         )
+    }
+}
+
+@Composable
+private fun themeLabel(name: String): String = stringResource(
+    when (name) {
+        "Bursztynowy" -> R.string.theme_amber
+        "Zielony retro" -> R.string.theme_green
+        "Biało-szary" -> R.string.theme_white
+        "Czerwony" -> R.string.theme_red
+        else -> R.string.theme_blue
+    }
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LanguageContent(vm: MainViewModel) {
+    val p = LocalPalette.current
+    val context = LocalContext.current
+    val current = vm.language()
+    val options = listOf(
+        "" to stringResource(R.string.language_system),
+        "pl" to stringResource(R.string.language_pl),
+        "en" to stringResource(R.string.language_en),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((code, label) in options) {
+                Chip(label, code == current, {
+                    if (code != current) {
+                        vm.setLanguage(code)
+                        (context as? android.app.Activity)?.recreate()
+                    }
+                })
+            }
+        }
+        Text(stringResource(R.string.language_note), color = p.label, fontSize = 12.sp)
     }
 }

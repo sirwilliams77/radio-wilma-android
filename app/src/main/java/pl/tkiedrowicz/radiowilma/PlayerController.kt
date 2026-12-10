@@ -94,7 +94,7 @@ class PlayerController(private val context: Context) {
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refresh()
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = syncStation(mediaItem?.mediaId)
         override fun onPlayerError(error: PlaybackException) {
-            _state.update { it.copy(isPlaying = false, buffering = false, error = "Nie udało się odtworzyć strumienia") }
+            _state.update { it.copy(isPlaying = false, buffering = false, error = Lang.localized(context).getString(R.string.err_stream)) }
         }
     }
 
@@ -123,7 +123,7 @@ class PlayerController(private val context: Context) {
                     refresh()
                 }
             } catch (e: Exception) {
-                _state.update { it.copy(error = "Brak połączenia z usługą odtwarzania") }
+                _state.update { it.copy(error = Lang.localized(context).getString(R.string.err_service)) }
             }
         }, ContextCompat.getMainExecutor(context))
     }

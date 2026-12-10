@@ -28,11 +28,11 @@ object WeatherApi {
     }
 
     /** Finds a place by name, null when nothing matches. */
-    suspend fun geocode(query: String): GeoPoint? = withContext(Dispatchers.IO) {
+    suspend fun geocode(query: String, language: String = "pl"): GeoPoint? = withContext(Dispatchers.IO) {
         val url = "https://geocoding-api.open-meteo.com/v1/search".toHttpUrl().newBuilder()
             .addQueryParameter("name", query.trim())
             .addQueryParameter("count", "1")
-            .addQueryParameter("language", "pl")
+            .addQueryParameter("language", language)
             .addQueryParameter("format", "json")
             .build()
         val root = JSONObject(get(url.toString()))

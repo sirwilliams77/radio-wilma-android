@@ -51,7 +51,7 @@ class PlaybackService : MediaSessionService() {
             .build()
         sharedPlayer = player
         val closeButton = CommandButton.Builder()
-            .setDisplayName("Zamknij")
+            .setDisplayName(getString(R.string.btn_close))
             .setIconResId(R.drawable.ic_close)
             .setSessionCommand(closeCommand)
             .build()
@@ -62,6 +62,10 @@ class PlaybackService : MediaSessionService() {
         val provider = DefaultMediaNotificationProvider.Builder(this).build()
         provider.setSmallIcon(R.drawable.ic_stat_radio)
         setMediaNotificationProvider(provider)
+    }
+
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(Lang.localized(newBase))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession

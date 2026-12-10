@@ -2,6 +2,8 @@
 // The code was written with the help of an AI assistant (Claude, Anthropic).
 package pl.tkiedrowicz.radiowilma.ui
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.ImageBitmap
@@ -66,8 +68,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val PL: Locale = Locale.forLanguageTag("pl-PL")
-
 private fun utcLabel(): String {
     val seconds = ZoneId.systemDefault().rules.getOffset(Instant.now()).totalSeconds
     val hours = seconds / 3600
@@ -96,19 +96,20 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
         }
     }
 
+    val locale = pl.tkiedrowicz.radiowilma.Lang.locale(LocalContext.current)
     val dateText: AnnotatedString = buildAnnotatedString {
-        val weekday = now.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, PL)
+        val weekday = now.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale)
             .replaceFirstChar { it.uppercase() }
         append("$weekday, ")
-        withStyle(SpanStyle(color = p.accent)) { append(now.format(DateTimeFormatter.ofPattern("d MMMM", PL))) }
+        withStyle(SpanStyle(color = p.accent)) { append(now.format(DateTimeFormatter.ofPattern("d MMMM", locale))) }
         append(" " + now.year)
     }
 
     val statusText = when {
-        state.error != null -> "BŁĄD"
-        state.buffering -> "BUFOR"
-        state.isPlaying -> "GRA"
-        else -> "PAUZA"
+        state.error != null -> stringResource(R.string.status_error)
+        state.buffering -> stringResource(R.string.status_buffering)
+        state.isPlaying -> stringResource(R.string.status_playing)
+        else -> stringResource(R.string.status_paused)
     }
     val index = favorites.indexOfFirst { it.id == station?.id }
 
@@ -142,7 +143,7 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
             Text(dateText, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(statusText, color = if (state.error != null) Color(0xFFEF4444) else p.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                RoundButton("Wyjdź z aplikacji", onExit, size = 30.dp, border = p.frame) { PowerIcon(p.accent, 16.dp) }
+                RoundButton(stringResource(R.string.cd_exit), onExit, size = 30.dp, border = p.frame) { PowerIcon(p.accent, 16.dp) }
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(p.divider))
@@ -168,7 +169,7 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
                 Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     val info = weather.info
                     Text(if (info != null) info.temperature.toString() + "°" else "--°", color = p.clock, fontSize = if (landscape) 26.sp else 32.sp, fontWeight = FontWeight.Bold)
-                    Text(info?.city ?: "Ustaw pogodę", color = TextCity, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(info?.city ?: stringResource(R.string.weather_set), color = TextCity, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             Tile(Modifier.weight(1f).fillMaxSize()) {
@@ -214,9 +215,9 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                 ) {
-                    Text("STACJA RADIOWA  ▾", color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
+                    Text(stringResource(R.string.label_station), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
                     Text(
-                        text = station?.name ?: "Wybierz stację",
+                        text = station?.name ?: stringResource(R.string.station_choose),
                         color = p.station,
                         fontSize = if (landscape) 21.sp else 26.sp,
                         fontWeight = FontWeight.Bold,
@@ -233,7 +234,7 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
     val nowPlayingTile: @Composable (Modifier) -> Unit = { m ->
         Tile(m) {
             Column(Modifier.fillMaxSize().padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text("AKTUALNIE GRA:", color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
+                Text(stringResource(R.string.label_now_playing), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
                 when {
                     state.error != null -> Text(state.error ?: "", color = Color(0xFFEF4444), fontSize = 16.sp, textAlign = TextAlign.Center)
                     state.artist.isNotEmpty() || state.title.isNotEmpty() -> {
@@ -245,7 +246,7 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
                         }
                     }
                     else -> {
-                        Text(if (station == null) "Wybierz stację z listy" else "Brak informacji o utworze", color = p.label, fontSize = 15.sp)
+                        Text(if (station == null) stringResource(R.string.hint_choose_station) else stringResource(R.string.hint_no_track), color = p.label, fontSize = 15.sp)
                         if (station != null && state.isPlaying) Text(state.debug, color = p.label.copy(alpha = 0.6f), fontSize = 10.sp)
                     }
                 }
@@ -281,11 +282,11 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
                 ),
                 modifier = Modifier.weight(1f),
             )
-            RoundButton("Poprzednia stacja", { vm.step(-1) }, size = 44.dp, border = p.frame) { SkipIcon(TextPrimary, forward = false, size = 18.dp) }
-            RoundButton("Odtwarzaj lub pauza", { vm.togglePause() }, size = if (landscape) 48.dp else 54.dp, fill = p.accent) {
+            RoundButton(stringResource(R.string.cd_prev), { vm.step(-1) }, size = 44.dp, border = p.frame) { SkipIcon(TextPrimary, forward = false, size = 18.dp) }
+            RoundButton(stringResource(R.string.cd_play_pause), { vm.togglePause() }, size = if (landscape) 48.dp else 54.dp, fill = p.accent) {
                 if (state.isPlaying || state.buffering) PauseIcon(Color.Black, 22.dp) else PlayIcon(Color.Black, 22.dp)
             }
-            RoundButton("Następna stacja", { vm.step(1) }, size = 44.dp, border = p.frame) { SkipIcon(TextPrimary, forward = true, size = 18.dp) }
+            RoundButton(stringResource(R.string.cd_next), { vm.step(1) }, size = 44.dp, border = p.frame) { SkipIcon(TextPrimary, forward = true, size = 18.dp) }
         }
     }
 
@@ -367,9 +368,9 @@ private fun StationPicker(stations: List<Station>, logos: Map<String, ImageBitma
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("WYBIERZ STACJĘ", color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text(stringResource(R.string.picker_title), color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             if (stations.isEmpty()) {
-                Text("Nie masz jeszcze ulubionych stacji. Dodaj je w zakładce Szukaj.", color = p.label, fontSize = 14.sp)
+                Text(stringResource(R.string.picker_empty), color = p.label, fontSize = 14.sp)
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(stations, key = { it.id }) { s ->
@@ -395,7 +396,7 @@ private fun StationPicker(stations: List<Station>, logos: Map<String, ImageBitma
                     }
                 }
             }
-            ActionButton("Zamknij", onDismiss, modifier = Modifier.fillMaxWidth())
+            ActionButton(stringResource(R.string.btn_close), onDismiss, modifier = Modifier.fillMaxWidth())
         }
     }
 }

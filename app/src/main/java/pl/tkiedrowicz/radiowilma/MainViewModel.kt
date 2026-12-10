@@ -43,6 +43,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val logoStore = LogoStore(app)
     private val audio = app.getSystemService(Context.AUDIO_SERVICE) as AudioManager
 
+    /** A text in the language chosen in Settings (the ViewModel lives longer than the activity). */
+    private fun str(id: Int, vararg args: Any): String = Lang.localized(getApplication<Application>()).getString(id, *args)
+
+    fun language(): String = prefs.language
+
+    /** Stores the language; the screen must be recreated afterwards to pick it up. */
+    fun setLanguage(code: String) {
+        prefs.language = code
+        val w = _weather.value
+        val info = w.info
+        if (info != null) _weather.value = w.copy(message = str(R.string.wx_for, info.city))
+        else if (w.message.isNotEmpty() && !w.busy) _weather.value = w.copy(message = "")
+    }
+
     val playerState: StateFlow<PlayerState> = player.state
 
     private val _favorites = MutableStateFlow(prefs.loadFavorites())
@@ -242,7 +256,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val found = RadioBrowserApi.search(s.query, s.country.ifBlank { null }, s.tag.ifBlank { null }, s.minBitrate)
                 _search.update { it.copy(loading = false, results = found, searched = true) }
             } catch (e: Exception) {
-                _search.update { it.copy(loading = false, error = "Nie udało się pobrać listy. Sprawdź połączenie z internetem.") }
+                _search.update { it.copy(loading = false, error = str(R.string.err_search)) }
             }
         }
     }
@@ -264,22 +278,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (q.isEmpty()) {
             geo = null
             prefs.saveGeoPoint(null)
-            _weather.value = WeatherUi(message = "Pogoda wyłączona")
+            _weather.value = WeatherUi(message = str(R.string.wx_off))
             return
         }
-        _weather.update { it.copy(busy = true, message = "Szukam miejscowości...") }
+        _weather.update { it.copy(busy = true, message = str(R.string.wx_searching)) }
         viewModelScope.launch {
             try {
-                val point = WeatherApi.geocode(q)
+                val point = WeatherApi.geocode(q, Lang.code(getApplication<Application>()))
                 if (point == null) {
-                    _weather.update { it.copy(busy = false, message = "Nie znaleziono miejscowości") }
+                    _weather.update { it.copy(busy = false, message = str(R.string.wx_not_found)) }
                 } else {
                     geo = point
                     prefs.saveGeoPoint(point)
                     refreshWeather()
                 }
             } catch (e: Exception) {
-                _weather.update { it.copy(busy = false, message = "Brak połączenia") }
+                _weather.update { it.copy(busy = false, message = str(R.string.wx_no_conn)) }
             }
         }
     }
@@ -288,9 +302,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val point = geo ?: return
         try {
             val info = WeatherApi.current(point)
-            _weather.value = WeatherUi(info = info, message = "Pogoda: " + info.city)
+            _weather.value = WeatherUi(info = info, message = str(R.string.wx_for, info.city))
         } catch (e: Exception) {
-            _weather.update { it.copy(busy = false, message = "Nie udało się pobrać pogody") }
+            _weather.update { it.copy(busy = false, message = str(R.string.wx_failed)) }
         }
     }
 

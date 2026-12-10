@@ -2,6 +2,8 @@
 // The code was written with the help of an AI assistant (Claude, Anthropic).
 package pl.tkiedrowicz.radiowilma.ui
 
+import pl.tkiedrowicz.radiowilma.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -49,14 +51,14 @@ fun SearchScreen(vm: MainViewModel, onPlayed: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().background(Background).padding(horizontal = 16.dp)) {
-        ScreenTitle("SZUKAJ STACJI", "Katalog radio-browser.info", Modifier.padding(top = 14.dp, bottom = 10.dp))
+        ScreenTitle(stringResource(R.string.search_title), stringResource(R.string.search_sub), Modifier.padding(top = 14.dp, bottom = 10.dp))
 
         OutlinedTextField(
             value = ui.query,
             onValueChange = { vm.setQuery(it) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            placeholder = { Text("Nazwa stacji, np. jazz", color = p.label) },
+            placeholder = { Text(stringResource(R.string.search_hint), color = p.label) },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = p.accent) },
             shape = RoundedCornerShape(14.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -72,16 +74,16 @@ fun SearchScreen(vm: MainViewModel, onPlayed: () -> Unit) {
 
         // Filters: tapping a chip switches it to the next value.
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), horizontalArrangement = spacedBy(8.dp)) {
-            Chip(if (ui.country == "PL") "Polska" else "Cały świat", true, { vm.cycleCountry() })
-            Chip(if (ui.tag.isEmpty()) "Gatunek" else ui.tag, ui.tag.isNotEmpty(), { vm.cycleTag() })
-            Chip(if (ui.minBitrate == 0) "Jakość" else "Min. " + ui.minBitrate + " kbit/s", ui.minBitrate != 0, { vm.cycleBitrate() })
+            Chip(if (ui.country == "PL") stringResource(R.string.chip_poland) else stringResource(R.string.chip_world), true, { vm.cycleCountry() })
+            Chip(if (ui.tag.isEmpty()) stringResource(R.string.chip_genre) else ui.tag, ui.tag.isNotEmpty(), { vm.cycleTag() })
+            Chip(if (ui.minBitrate == 0) stringResource(R.string.chip_quality) else stringResource(R.string.chip_min_kbit, ui.minBitrate), ui.minBitrate != 0, { vm.cycleBitrate() })
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = spacedBy(8.dp)) {
-            ActionButton("Szukaj", { vm.runSearch() }, filled = true, modifier = Modifier.weight(1f), enabled = !ui.loading)
+            ActionButton(stringResource(R.string.btn_search), { vm.runSearch() }, filled = true, modifier = Modifier.weight(1f), enabled = !ui.loading)
         }
 
         Text(
-            text = if (ui.loading) "SZUKAM..." else "WYNIKI · " + ui.results.size,
+            text = if (ui.loading) stringResource(R.string.searching) else stringResource(R.string.results_fmt, ui.results.size),
             color = p.label, fontSize = 11.sp, letterSpacing = 3.sp,
             modifier = Modifier.padding(bottom = 8.dp),
         )
@@ -109,12 +111,12 @@ fun SearchScreen(vm: MainViewModel, onPlayed: () -> Unit) {
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = spacedBy(8.dp)) {
-                        ActionButton("Graj", {
+                        ActionButton(stringResource(R.string.btn_play), {
                             vm.play(s)
                             onPlayed()
                         }, filled = true, modifier = Modifier.weight(1f))
                         ActionButton(
-                            if (inFavorites) "W ulubionych" else "Dodaj do ulubionych",
+                            if (inFavorites) stringResource(R.string.in_favs) else stringResource(R.string.add_fav),
                             { vm.addFavorite(s) },
                             modifier = Modifier.weight(1f),
                             enabled = !inFavorites,

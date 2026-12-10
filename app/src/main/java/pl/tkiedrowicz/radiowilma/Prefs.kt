@@ -52,6 +52,11 @@ class Prefs(context: Context) {
         get() = sp.getString("theme", "Niebieski") ?: "Niebieski"
         set(value) = sp.edit().putString("theme", value).apply()
 
+    /** App language: "pl" (default), "en", or "" = follow the system language. */
+    var language: String
+        get() = sp.getString("language", "pl") ?: "pl"
+        set(value) = sp.edit().putString("language", value).apply()
+
     var lastStationId: String
         get() = sp.getString("lastStation", "") ?: ""
         set(value) = sp.edit().putString("lastStation", value).apply()

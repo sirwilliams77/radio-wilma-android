@@ -2,6 +2,8 @@
 // The code was written with the help of an AI assistant (Claude, Anthropic).
 package pl.tkiedrowicz.radiowilma
 
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -60,14 +62,18 @@ import pl.tkiedrowicz.radiowilma.ui.SettingsScreen
 import pl.tkiedrowicz.radiowilma.ui.StationsScreen
 import pl.tkiedrowicz.radiowilma.ui.paletteByName
 
-private enum class Tab(val label: String, val icon: ImageVector) {
-    PLAYER("Gra teraz", Icons.Filled.PlayArrow),
-    STATIONS("Stacje", Icons.Filled.Menu),
-    SEARCH("Szukaj", Icons.Filled.Search),
-    SETTINGS("Ustawienia", Icons.Filled.Settings),
+private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
+    PLAYER(R.string.tab_player, Icons.Filled.PlayArrow),
+    STATIONS(R.string.tab_stations, Icons.Filled.Menu),
+    SEARCH(R.string.tab_search, Icons.Filled.Search),
+    SETTINGS(R.string.tab_settings, Icons.Filled.Settings),
 }
 
 class MainActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(Lang.localized(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         askForNotifications()
@@ -148,7 +154,7 @@ private fun NavBar(selected: Tab, onSelect: (Tab) -> Unit) {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Icon(t.icon, contentDescription = null, tint = color)
-                    Text(t.label, color = color, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(t.label), color = color, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
@@ -175,7 +181,7 @@ private fun NavRail(selected: Tab, onSelect: (Tab) -> Unit) {
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Icon(t.icon, contentDescription = null, tint = color)
-                    Text(t.label, color = color, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Text(stringResource(t.label), color = color, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                 }
             }
         }
