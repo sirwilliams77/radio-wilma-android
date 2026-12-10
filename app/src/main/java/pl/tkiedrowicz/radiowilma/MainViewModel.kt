@@ -37,6 +37,12 @@ data class WeatherUi(
     val busy: Boolean = false,
 )
 
+data class UpdateUi(
+    val busy: Boolean = false,
+    val message: String = "",
+    val newVersion: String? = null,
+)
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val prefs = Prefs(app)
     private val player = PlayerController(app)
@@ -51,6 +57,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Stores the language; the screen must be recreated afterwards to pick it up. */
     fun setLanguage(code: String) {
         prefs.language = code
+        _update.value = UpdateUi()
         val w = _weather.value
         val info = w.info
         if (info != null) _weather.value = w.copy(message = str(R.string.wx_for, info.city))
@@ -305,6 +312,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _weather.value = WeatherUi(info = info, message = str(R.string.wx_for, info.city))
         } catch (e: Exception) {
             _weather.update { it.copy(busy = false, message = str(R.string.wx_failed)) }
+        }
+    }
+
+    // ----- update check -----
+
+    private val _update = MutableStateFlow(UpdateUi())
+    val update: StateFlow<UpdateUi> = _update.asStateFlow()
+
+    /** Asks GitHub for the newest release; runs only when the user taps the button. */
+    fun checkUpdate() {
+        if (_update.value.busy) return
+        _update.value = UpdateUi(busy = true, message = str(R.string.up_checking))
+        viewModelScope.launch {
+            try {
+                val latest = UpdateApi.latestVersion()
+                _update.value = if (UpdateApi.isNewer(latest, BuildConfig.VERSION_NAME)) {
+                    UpdateUi(message = str(R.string.up_available, latest), newVersion = latest)
+                } else {
+                    UpdateUi(message = str(R.string.up_latest, BuildConfig.VERSION_NAME))
+                }
+            } catch (e: Exception) {
+                _update.value = UpdateUi(message = str(R.string.up_failed))
+            }
         }
     }
 

@@ -123,4 +123,11 @@
     <string name="dlg_new_title">NOWA STACJA</string>
     <string name="hint_name">Nazwa, np. RMF FM</string>
     <string name="hint_url">Adres strumienia (http://...)</string>
+    <string name="btn_check_update">Sprawdź aktualizację</string>
+    <string name="up_checking">Sprawdzam…</string>
+    <string name="up_latest">Masz najnowszą wersję (%1$s).</string>
+    <string name="up_available">Dostępna jest nowa wersja: %1$s</string>
+    <string name="up_failed">Nie udało się sprawdzić aktualizacji. Sprawdź połączenie z internetem.</string>
+    <string name="btn_download_update">Otwórz stronę pobierania</string>
+    <string name="up_note">Aplikacja łączy się z GitHubem tylko po dotknięciu przycisku. Niczego nie instaluje sama.</string>
 </resources>

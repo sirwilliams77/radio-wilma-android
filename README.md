@@ -2,7 +2,7 @@
 
 Aplikacja radia internetowego na telefon w stylu serii **Radio Wilma 4.0** (ESP32-S3): czarne tło, niebieskie ramki, duży zegar, pogoda, wirujący winyl, equalizer, ulubione stacje, wyszukiwarka w katalogu radio-browser.info i motywy kolorów takie same jak w panelu WWW radia.
 
-Wersja **1.3.0**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
+Wersja **1.3.1**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
 
 > Kod, dokumentacja i makieta powstały z pomocą asystenta AI (Claude, Anthropic); całość została zaprojektowana, przetestowana i jest wydawana przez autora.
 
@@ -19,6 +19,7 @@ Wersja **1.3.0**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICEN
 - **Logo stacji:** dotknij kółka przy stacji, aby wgrać obraz z telefonu albo pobrać logo z katalogu (też hurtowo: „Pobierz brakujące logo”). Logo pojawia się na liście, na ekranie głównym i na kafelku ekranu blokady.
 - **Szukaj:** katalog radio-browser.info (tylko sprawdzone, działające strumienie, bez HLS i playlist, jak w radiu Wilma 4.0), filtry kraju, gatunku i minimalnej jakości; „Graj” albo „Dodaj do ulubionych”.
 - **Język:** interfejs po polsku i po angielsku; wybór w Ustawieniach (Polski, English albo język systemu), zmiana od razu. Domyślnie polski. Nazwy stacji i tytuły utworów pochodzą ze strumieni i nie są tłumaczone.
+- **Aktualizacje:** w Ustawienia → O aplikacji jest przycisk „Sprawdź aktualizację”: aplikacja pyta GitHub o najnowsze wydanie (tylko po dotknięciu przycisku) i, gdy jest nowsza wersja, otwiera stronę pobierania na tkiedrowicz.pl. Niczego nie instaluje sama.
 - **Wygląd:** pięć motywów (Niebieski, Bursztynowy, Zielony retro, Biało-szary, Czerwony), jak w panelu radia.
 - **Pogoda:** wpisz miejscowość, dane z Open-Meteo, odświeżanie co 20 minut; realistyczne ikony pogody (dzień i noc) wygenerowane z pomocą AI.
 - **Wyłącznik czasowy:** 15, 30, 45, 60, 90 lub 120 minut.
@@ -61,6 +62,7 @@ Potrzebujesz **Android Studio** (darmowe, https://developer.android.com/studio) 
 | `MainViewModel.kt` | ulubione, wyszukiwanie, pogoda, motyw, wyłącznik czasowy |
 | `RadioBrowserApi.kt`, `WeatherApi.kt` | katalog stacji (wyszukiwanie, logo) i pogoda |
 | `LogoStore.kt` | logo stacji zapisane w aplikacji |
+| `UpdateApi.kt` | sprawdzanie najnowszego wydania na GitHubie (przycisk w O aplikacji) |
 | `Lang.kt` | wybór języka aplikacji (polski / angielski / systemowy) |
 | `ui/` | ekrany Compose: odtwarzacz, stacje, szukaj, ustawienia, motywy |
 | `res/values/`, `res/values-pl/` | teksty: angielskie (domyślne) i polskie |

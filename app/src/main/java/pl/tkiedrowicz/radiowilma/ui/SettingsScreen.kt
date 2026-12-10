@@ -60,6 +60,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.tkiedrowicz.radiowilma.BuildConfig
 import pl.tkiedrowicz.radiowilma.MainViewModel
+import pl.tkiedrowicz.radiowilma.UpdateApi
+import androidx.compose.ui.platform.LocalUriHandler
 
 enum class SettingsPage { LOOK, WEATHER, SLEEP, LANGUAGE, ABOUT }
 
@@ -71,7 +73,7 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, onExit: () -> Unit, o
         SettingsPage.WEATHER -> SubScreen(stringResource(R.string.page_weather), stringResource(R.string.page_weather_sub), onBack = { onPage(null) }) { WeatherContent(vm) }
         SettingsPage.SLEEP -> SubScreen(stringResource(R.string.page_sleep), stringResource(R.string.tile_sleep_sub), onBack = { onPage(null) }) { SleepContent(vm) }
         SettingsPage.LANGUAGE -> SubScreen(stringResource(R.string.page_language), stringResource(R.string.page_language_sub), onBack = { onPage(null) }) { LanguageContent(vm) }
-        SettingsPage.ABOUT -> SubScreen(stringResource(R.string.page_about), "Radio Wilma", onBack = { onPage(null) }) { AboutContent() }
+        SettingsPage.ABOUT -> SubScreen(stringResource(R.string.page_about), "Radio Wilma", onBack = { onPage(null) }) { AboutContent(vm) }
     }
 }
 
@@ -241,7 +243,7 @@ private fun SleepContent(vm: MainViewModel) {
 }
 
 @Composable
-private fun AboutContent() {
+private fun AboutContent(vm: MainViewModel) {
     val p = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -249,6 +251,21 @@ private fun AboutContent() {
         }
         Text(stringResource(R.string.about_title), color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Text(stringResource(R.string.about_version, BuildConfig.VERSION_NAME), color = p.label, fontSize = 13.sp)
+        val up by vm.update.collectAsState()
+        val uriHandler = LocalUriHandler.current
+        ActionButton(stringResource(R.string.btn_check_update), { vm.checkUpdate() }, enabled = !up.busy)
+        if (up.message.isNotEmpty()) {
+            Text(
+                up.message,
+                color = if (up.newVersion != null) p.accent else p.label,
+                fontSize = 14.sp,
+                fontWeight = if (up.newVersion != null) FontWeight.Medium else FontWeight.Normal,
+            )
+        }
+        if (up.newVersion != null) {
+            ActionButton(stringResource(R.string.btn_download_update), { uriHandler.openUri(UpdateApi.DOWNLOAD_PAGE) }, filled = true)
+        }
+        Text(stringResource(R.string.up_note), color = p.label, fontSize = 12.sp)
         Text(
             stringResource(R.string.about_author),
             color = TextPrimary, fontSize = 14.sp,
