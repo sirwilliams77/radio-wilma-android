@@ -2,7 +2,7 @@
 
 Aplikacja radia internetowego na telefon w stylu serii **Radio Wilma 4.0** (ESP32-S3): czarne tło, niebieskie ramki, duży zegar, pogoda, wirujący winyl, equalizer, ulubione stacje, wyszukiwarka w katalogu radio-browser.info i motywy kolorów takie same jak w panelu WWW radia.
 
-Wersja **1.3.1**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
+Wersja **1.3.2**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
 
 > Kod, dokumentacja i makieta powstały z pomocą asystenta AI (Claude, Anthropic); całość została zaprojektowana, przetestowana i jest wydawana przez autora.
 

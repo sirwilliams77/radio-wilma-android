@@ -58,6 +58,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -74,6 +81,57 @@ private fun utcLabel(): String {
     val minutes = kotlin.math.abs(seconds % 3600) / 60
     val sign = if (hours >= 0) "+" else "-"
     return "UTC" + sign + kotlin.math.abs(hours) + (if (minutes != 0) ":" + minutes.toString().padStart(2, '0') else "")
+}
+
+/** One line of text for [FitColumn]; [size] is the normal size in sp. */
+private class FitLine(
+    val text: String,
+    val color: Color,
+    val size: Float,
+    val weight: FontWeight? = null,
+    val maxLines: Int = 1,
+    val letterSpacing: Float = 0f,
+)
+
+/**
+ * Centered lines of text that keep their normal size when they fit in the available height
+ * and shrink together (down to 55%) when they do not, so that no line is cut off
+ * on small tiles, tall screens or with a large system font.
+ */
+@Composable
+private fun FitColumn(lines: List<FitLine>, modifier: Modifier = Modifier) {
+    val measurer = rememberTextMeasurer()
+    val base = LocalTextStyle.current
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val visible = lines.filter { it.text.isNotEmpty() }
+        var need = 0
+        for (l in visible) {
+            val style = base.merge(TextStyle(fontSize = l.size.sp, fontWeight = l.weight, letterSpacing = l.letterSpacing.sp))
+            need += measurer.measure(
+                text = l.text,
+                style = style,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = l.maxLines,
+                constraints = Constraints(maxWidth = constraints.maxWidth),
+            ).size.height
+        }
+        val avail = constraints.maxHeight
+        val k = if (need > avail && need > 0) maxOf(0.55f, avail * 0.92f / need) else 1f
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            for (l in visible) {
+                Text(
+                    text = l.text,
+                    color = l.color,
+                    fontSize = (l.size * k).sp,
+                    fontWeight = l.weight,
+                    letterSpacing = (l.letterSpacing * k).sp,
+                    maxLines = l.maxLines,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -166,11 +224,14 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
     val weatherRow: @Composable (Modifier) -> Unit = { m ->
         Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Tile(Modifier.weight(1f).fillMaxSize()) {
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    val info = weather.info
-                    Text(if (info != null) info.temperature.toString() + "°" else "--°", color = p.clock, fontSize = if (landscape) 26.sp else 32.sp, fontWeight = FontWeight.Bold)
-                    Text(info?.city ?: stringResource(R.string.weather_set), color = TextCity, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                val info = weather.info
+                FitColumn(
+                    listOf(
+                        FitLine(if (info != null) info.temperature.toString() + "°" else "--°", p.clock, if (landscape) 26f else 32f, FontWeight.Bold),
+                        FitLine(info?.city ?: stringResource(R.string.weather_set), TextCity, 14f),
+                    ),
+                    Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
+                )
             }
             Tile(Modifier.weight(1f).fillMaxSize()) {
                 val info = weather.info
@@ -210,47 +271,36 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
                 }
             }
             Tile(Modifier.weight(1f).fillMaxSize()) {
-                Column(
-                    Modifier.fillMaxSize().clickable(role = Role.Button) { showPicker = true }.padding(horizontal = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    Text(stringResource(R.string.label_station), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
-                    Text(
-                        text = station?.name ?: stringResource(R.string.station_choose),
-                        color = p.station,
-                        fontSize = if (landscape) 21.sp else 26.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                    )
-                    Text(station?.meta ?: "", color = p.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
+                FitColumn(
+                    listOf(
+                        FitLine(stringResource(R.string.label_station), p.label, 11f, letterSpacing = 3f),
+                        FitLine(station?.name ?: stringResource(R.string.station_choose), p.station, if (landscape) 21f else 26f, FontWeight.Bold),
+                        FitLine(station?.meta ?: "", p.label, 13f),
+                    ),
+                    Modifier.fillMaxSize().clickable(role = Role.Button) { showPicker = true }.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
             }
         }
     }
 
     val nowPlayingTile: @Composable (Modifier) -> Unit = { m ->
         Tile(m) {
-            Column(Modifier.fillMaxSize().padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Text(stringResource(R.string.label_now_playing), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
+            val noTrackText = if (station == null) stringResource(R.string.hint_choose_station) else stringResource(R.string.hint_no_track)
+            val lines = buildList<FitLine> {
+                add(FitLine(stringResource(R.string.label_now_playing), p.label, 11f, letterSpacing = 3f))
                 when {
-                    state.error != null -> Text(state.error ?: "", color = Color(0xFFEF4444), fontSize = 16.sp, textAlign = TextAlign.Center)
+                    state.error != null -> add(FitLine(state.error ?: "", Color(0xFFEF4444), 16f, maxLines = 3))
                     state.artist.isNotEmpty() || state.title.isNotEmpty() -> {
-                        if (state.artist.isNotEmpty()) {
-                            Text(state.artist, color = p.artist, fontSize = if (landscape) 18.sp else 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        if (state.title.isNotEmpty()) {
-                            Text(state.title, color = p.title, fontSize = if (landscape) 16.sp else 20.sp, fontWeight = FontWeight.Medium, maxLines = if (landscape) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-                        }
+                        add(FitLine(state.artist, p.artist, if (landscape) 18f else 22f, FontWeight.Bold))
+                        add(FitLine(state.title, p.title, if (landscape) 16f else 20f, FontWeight.Medium, maxLines = if (landscape) 1 else 2))
                     }
                     else -> {
-                        Text(if (station == null) stringResource(R.string.hint_choose_station) else stringResource(R.string.hint_no_track), color = p.label, fontSize = 15.sp)
-                        if (station != null && state.isPlaying) Text(state.debug, color = p.label.copy(alpha = 0.6f), fontSize = 10.sp)
+                        add(FitLine(noTrackText, p.label, 15f, maxLines = 2))
+                        if (station != null && state.isPlaying) add(FitLine(state.debug, p.label.copy(alpha = 0.6f), 10f))
                     }
                 }
             }
+            FitColumn(lines, Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp))
         }
     }
 
@@ -292,28 +342,35 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
 
     val infoStrip: @Composable () -> Unit = {
         Row(
-            Modifier.fillMaxWidth().height(24.dp),
+            Modifier.fillMaxWidth().heightIn(min = 24.dp).padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
             val favText = if (index >= 0) "♥ " + (index + 1) + "/" + favorites.size else "♥ " + favorites.size
             val kbps = if (station != null && station.bitrate > 0) station.bitrate.toString() + " kbps" else "— kbps"
             val tag = station?.firstTag?.ifBlank { "—" } ?: "—"
             val codec = station?.codec?.ifBlank { "—" } ?: "—"
-            for (t in listOf(favText, kbps, codec, tag, utcLabel())) {
-                Text(t, color = TextCity, fontSize = 12.sp, maxLines = 1)
-            }
+            Text(favText, color = TextCity, fontSize = 12.sp, maxLines = 1)
+            Text(kbps, color = TextCity, fontSize = 12.sp, maxLines = 1)
+            Text(codec, color = TextCity, fontSize = 12.sp, maxLines = 1)
+            Text(tag, color = TextCity, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Text(utcLabel(), color = TextCity, fontSize = 12.sp, maxLines = 1)
         }
     }
 
     // ----- layouts -----
 
+    // A very large system font would not fit in the tiles at all, so on this screen it is limited.
+    val density = LocalDensity.current
+    val config = LocalConfiguration.current
+    val tall = config.screenHeightDp.toFloat() / config.screenWidthDp.toFloat() >= 2.0f
+    CompositionLocalProvider(LocalDensity provides Density(density.density, minOf(density.fontScale, 1.15f))) {
     if (landscape) {
         Column(
             Modifier
                 .fillMaxSize()
                 .background(Background)
-                .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 4.dp),
+                .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             topBar()
@@ -340,14 +397,23 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             topBar()
-            clockTile(Modifier.fillMaxWidth().weight(1.35f))
-            weatherRow(Modifier.fillMaxWidth().weight(0.75f))
-            stationRow(Modifier.fillMaxWidth().weight(0.95f))
-            nowPlayingTile(Modifier.fillMaxWidth().weight(0.85f))
-            vinylRow(Modifier.fillMaxWidth().weight(1f))
+            if (tall) {
+                clockTile(Modifier.fillMaxWidth().weight(1.15f))
+                weatherRow(Modifier.fillMaxWidth().weight(0.75f))
+                stationRow(Modifier.fillMaxWidth().weight(1.0f))
+                nowPlayingTile(Modifier.fillMaxWidth().weight(1.0f))
+                vinylRow(Modifier.fillMaxWidth().weight(0.9f))
+            } else {
+                clockTile(Modifier.fillMaxWidth().weight(1.35f))
+                weatherRow(Modifier.fillMaxWidth().weight(0.75f))
+                stationRow(Modifier.fillMaxWidth().weight(0.95f))
+                nowPlayingTile(Modifier.fillMaxWidth().weight(0.85f))
+                vinylRow(Modifier.fillMaxWidth().weight(1f))
+            }
             controlsRow()
             infoStrip()
         }
+    }
     }
 }
 
