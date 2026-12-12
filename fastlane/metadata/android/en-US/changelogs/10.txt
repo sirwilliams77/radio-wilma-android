@@ -1,0 +1,1 @@
+Version 1.5.0: save and load the station list from a CSV file (yoRadio and Radio Wilma ESP32 format), with a preview and a backup before replacing.

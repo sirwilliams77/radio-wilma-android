@@ -85,6 +85,49 @@ object RadioBrowserApi {
         null
     }
 
+    /** Logo address of a station found by its stream address (the catalogue keeps both the entered and the resolved one). */
+    suspend fun faviconByUrl(streamUrl: String): String? = withContext(Dispatchers.IO) {
+        val key = StationCsv.urlKey(streamUrl)
+        for (base in servers) {
+            try {
+                val url = base.toHttpUrl().newBuilder()
+                    .addPathSegments("json/stations/byurl")
+                    .addQueryParameter("url", streamUrl)
+                    .build()
+                val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+                client.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) throw IOException("HTTP " + response.code)
+                    val arr = JSONArray(response.body?.string() ?: "[]")
+                    for (i in 0 until arr.length()) {
+                        val o = arr.getJSONObject(i)
+                        val f = o.optString("favicon").trim()
+                        if (f.startsWith("http") && (StationCsv.urlKey(o.optString("url")) == key || StationCsv.urlKey(o.optString("url_resolved")) == key)) return@withContext f
+                    }
+                    return@withContext null
+                }
+            } catch (e: Exception) {
+                // try the next mirror
+            }
+        }
+        null
+    }
+
+    /**
+     * Logo address found by the station name: the most listened station with a logo whose name is the same
+     * (letters and digits only). Polish stations first. Only an equal name counts, a similar one may be another city.
+     */
+    suspend fun faviconByName(name: String): String? {
+        val key = StationCsv.nameKey(name)
+        if (key.length < 3) return null
+        for (country in listOf("PL", null)) {
+            val list = try { search(name, country, null, 0) } catch (e: Exception) { emptyList() }
+            val withLogo = list.filter { it.favicon.isNotBlank() }
+            val exact = withLogo.firstOrNull { StationCsv.nameKey(it.name) == key }
+            if (exact != null) return exact.favicon
+        }
+        return null
+    }
+
     /** Downloads a small image (max 2 MB); http addresses are retried over https when they fail. */
     suspend fun downloadImage(address: String): ByteArray? = withContext(Dispatchers.IO) {
         val candidates = if (address.startsWith("http://")) listOf(address, "https://" + address.removePrefix("http://")) else listOf(address)

@@ -2,7 +2,7 @@
 
 Aplikacja radia internetowego na telefon w stylu serii **Radio Wilma 4.0** (ESP32-S3): czarne tło, niebieskie ramki, duży zegar, pogoda, wirujący winyl, equalizer, ulubione stacje, wyszukiwarka w katalogu radio-browser.info i motywy kolorów takie same jak w panelu WWW radia.
 
-Wersja **1.4.0**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
+Wersja **1.5.0**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
 
 > Kod, dokumentacja i makieta powstały z pomocą asystenta AI (Claude, Anthropic); całość została zaprojektowana, przetestowana i jest wydawana przez autora.
 
@@ -17,6 +17,7 @@ Wersja **1.4.0**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICEN
 - **Ekran odtwarzacza** jak w radiu Wilma: zegar i data, temperatura z miastem i ikoną pogody, nazwa stacji, wykonawca i tytuł z danych strumienia (ICY), winyl, equalizer, głośność, poprzednia i następna stacja, pasek informacji (numer na liście, jakość, kodek, gatunek, strefa czasowa).
 - **Stacje:** lista ulubionych, zmiana kolejności strzałkami, usuwanie, **dodawanie stacji z adresu URL** (np. adres strumienia z radia Wilma 4.0).
 - **Logo stacji:** dotknij kółka przy stacji, aby wgrać obraz z telefonu albo pobrać logo z katalogu (też hurtowo: „Pobierz brakujące logo”). Logo pojawia się na liście, na ekranie głównym i na kafelku ekranu blokady. Przycisk **„Logo z kilku plików”** pozwala wybrać wiele obrazów naraz: aplikacja dopasowuje je do stacji po nazwie pliku (każde dopasowanie można zmienić lub pominąć). Tryb **„Całe logo” / „Wypełnij kwadrat”** dotyczy wgrywanych plików. Ciemne, przezroczyste logo dostaje jasną podkładkę, żeby było widać je na ciemnym tle.
+- **Plik z listą stacji (CSV):** na ekranie „Stacje” przycisk „Plik z listą stacji (CSV)”. Zapis do pliku (okno „Zapisz jako”) albo udostępnienie, wczytanie z pliku, przywrócenie listy sprzed ostatniego zastąpienia lub wyczyszczenia, „Wyczyść listę” (z potwierdzeniem, poprzednia lista zapisuje się wcześniej). Format jest taki sam jak w radiu Radio Wilma na ESP32 i w yoRadio: jedna stacja w linii, kolumny rozdzielone tabulatorem (`nazwa`, `adres`, `0`). Wczytywanie jest tolerancyjne (rozumie też `;` i `,`, cudzysłowy, BOM, sam adres bez nazwy) i pokazuje podgląd: stacje można odznaczyć, powtórzone i błędne adresy są oznaczone, a znaczniki HLS i playlista ostrzegają, że adres może nie grać. Można dodać do listy albo ją zastąpić (poprzednia lista jest wtedy zapisywana w aplikacji). Logo nie jest w pliku; po wczytaniu użyj „Pobierz brakujące logo”. Aplikacja nie potrzebuje do tego żadnego uprawnienia (okna systemowe).
 - **Budzik:** Ustawienia → Budzik. Dowolna liczba budzików, dni tygodnia albo jednorazowo, wybrana stacja albo ostatnio słuchana. Głośność narasta przez minutę (można wyłączyć), drzemka 5/10/15 min, przycisk „Wypróbuj teraz”. Budzik zapala ekran z dużym zegarem i przyciskami „Drzemka” i „Stop” (także nad ekranem blokady). Gdy radio nie połączy się w ok. 25 s, gra dzwonek alarmu telefonu. Budziki przeżywają restart telefonu. Budzik używa systemowego alarmu (`setAlarmClock`) z uprawnieniem do dokładnych alarmów, które system przyznaje automatycznie.
 - **Szukaj:** logo stacji widać już na liście wyników (jak w Radio Wilma Player), więc łatwo wybrać właściwą stację o podobnej nazwie; katalog radio-browser.info (tylko sprawdzone, działające strumienie, bez HLS i playlist, jak w radiu Wilma 4.0), filtry kraju, gatunku i minimalnej jakości; „Graj” albo „Dodaj do ulubionych”.
 - **Język:** interfejs po polsku i po angielsku; wybór w Ustawieniach (Polski, English albo język systemu), zmiana od razu. Domyślnie polski. Nazwy stacji i tytuły utworów pochodzą ze strumieni i nie są tłumaczone.
@@ -64,6 +65,7 @@ Potrzebujesz **Android Studio** (darmowe, https://developer.android.com/studio) 
 | `MainViewModel.kt` | ulubione, wyszukiwanie, pogoda, motyw, wyłącznik czasowy |
 | `RadioBrowserApi.kt`, `WeatherApi.kt` | katalog stacji (wyszukiwanie, logo) i pogoda |
 | `LogoStore.kt`, `LogoMatch.kt` | logo stacji zapisane w aplikacji; dopasowanie plików do stacji po nazwie |
+| `StationCsv.kt`, `ui/CsvDialogs.kt` | zapis i odczyt listy stacji w formacie CSV (yoRadio), okna eksportu i importu |
 | `Alarm.kt`, `AlarmScheduler.kt`, `AlarmReceivers.kt`, `AlarmService.kt` | budzik: harmonogram, odbiorniki (start, restart telefonu), usługa grająca |
 | `GeoTools.kt` | współrzędne (wklejanie, walidacja), jednorazowa lokalizacja |
 | `UpdateApi.kt` | sprawdzanie najnowszego wydania na GitHubie (przycisk w O aplikacji) |

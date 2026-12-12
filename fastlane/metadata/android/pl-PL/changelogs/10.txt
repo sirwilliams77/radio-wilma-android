@@ -1,0 +1,1 @@
+Wersja 1.5.0: zapis i wczytywanie listy stacji z pliku CSV (format yoRadio i radia Radio Wilma na ESP32), z podgladem i kopia przed zastapieniem.

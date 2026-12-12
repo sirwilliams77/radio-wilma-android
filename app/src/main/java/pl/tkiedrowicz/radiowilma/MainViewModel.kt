@@ -168,6 +168,88 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ----- list file (CSV, yoRadio format) -----
+
+    private val csvBackup get() = java.io.File(getApplication<Application>().filesDir, "playlist_kopia.csv")
+
+    fun csvText(): String = StationCsv.write(_favorites.value)
+
+    /** Number of stations in the copy made before the last "replace" import, 0 when there is none. */
+    fun csvBackupCount(): Int = try {
+        if (csvBackup.exists()) csvBackup.readLines().count { it.isNotBlank() } else 0
+    } catch (_: Exception) { 0 }
+
+    /** Reads the picked file (null = unreadable). */
+    fun csvLoad(uri: android.net.Uri, done: (List<CsvRow>?) -> Unit) {
+        viewModelScope.launch {
+            val rows = withContext(Dispatchers.IO) {
+                try {
+                    getApplication<Application>().contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }
+                        ?.let { StationCsv.parse(it) }
+                } catch (_: Exception) { null }
+            }
+            done(rows)
+        }
+    }
+
+    fun csvLoadBackup(done: (List<CsvRow>?) -> Unit) {
+        viewModelScope.launch {
+            done(withContext(Dispatchers.IO) { try { StationCsv.parse(csvBackup.readText()) } catch (_: Exception) { null } })
+        }
+    }
+
+    /** Writes the list to the picked file. */
+    fun csvSave(uri: android.net.Uri, done: (Boolean) -> Unit) {
+        val text = csvText()
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                try {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray(Charsets.UTF_8)) } != null
+                } catch (_: Exception) { false }
+            }
+            done(ok)
+        }
+    }
+
+    /** A temporary file for the share sheet. */
+    fun csvShareFile(): java.io.File? = try {
+        val dir = java.io.File(getApplication<Application>().cacheDir, "share").apply { mkdirs() }
+        java.io.File(dir, "playlist.csv").also { it.writeText(csvText(), Charsets.UTF_8) }
+    } catch (_: Exception) { null }
+
+    /** Removes all stations. The old list is kept in the same copy that "replace" uses, so it can be restored. */
+    fun clearFavorites() {
+        if (_favorites.value.isEmpty()) return
+        try { csvBackup.writeText(csvText(), Charsets.UTF_8) } catch (_: Exception) {}
+        player.pause()
+        prefs.lastStationId = ""
+        updateFavorites(emptyList())
+        viewModelScope.launch(Dispatchers.IO) {
+            logoStore.retainOnly(emptyList())
+            _logos.value = readLogos()
+        }
+    }
+
+    /** Adds the ticked rows to the list or replaces the list with them (the old list is kept in a copy first). */
+    fun csvApply(rows: List<CsvRow>, append: Boolean): Int {
+        val picked = rows.filter { it.selected && it.err == 0 }
+        if (picked.isEmpty()) return 0
+        if (!append) {
+            try { csvBackup.writeText(csvText(), Charsets.UTF_8) } catch (_: Exception) {}
+        }
+        val before = _favorites.value
+        val list = StationCsv.build(picked, before, append)
+        updateFavorites(list)
+        if (!append) {
+            // Logos of stations that left the list (and old leftovers) are not kept.
+            viewModelScope.launch(Dispatchers.IO) {
+                logoStore.retainOnly(list.map { it.id })
+                _logos.value = readLogos()
+            }
+        }
+        return if (append) list.size - before.size else list.size
+    }
+
     // ----- logos in the search results -----
 
     private val _resultLogos = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
@@ -270,8 +352,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Downloads the catalogue logo of one station. Returns true when a logo was stored. */
-    private suspend fun fetchLogoNow(s: Station): Boolean {
-        val addr = s.favicon.ifBlank { RadioBrowserApi.faviconUrl(s.id) } ?: return false
+    /** Logo address and whether it was found only by the station name (the less certain way). */
+    private suspend fun logoAddress(s: Station): Pair<String, Boolean>? {
+        if (s.favicon.isNotBlank()) return s.favicon to false
+        // Stations from the catalogue have a UUID; the ones loaded from a file or added by hand are looked up
+        // by their stream address, then by name.
+        if (s.id.startsWith("url:")) {
+            RadioBrowserApi.faviconByUrl(s.url)?.let { return it to false }
+            return RadioBrowserApi.faviconByName(s.name)?.let { it to true }
+        }
+        return RadioBrowserApi.faviconUrl(s.id)?.let { it to false }
+    }
+
+    private suspend fun fetchLogoNow(s: Station, address: String? = null): Boolean {
+        val addr = address ?: logoAddress(s)?.first ?: return false
         val bytes = RadioBrowserApi.downloadImage(addr) ?: return false
         return logoStore.saveBytes(s.id, bytes, logoMode())
     }
@@ -293,7 +387,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val todo = _favorites.value.filter { !logoStore.has(it.id) }
             var found = 0
-            for (st in todo) if (fetchLogoNow(st)) found++
+            val addresses = todo.map { it to logoAddress(it) }
+            val counts = addresses.mapNotNull { it.second?.first }.groupingBy { it }.eachCount()
+            for ((st, addr) in addresses) {
+                if (addr == null) continue
+                // The same logo found by name for several stations is a catalogue mix-up: better none than a wrong one.
+                if (addr.second && (counts[addr.first] ?: 0) > 1) continue
+                if (fetchLogoNow(st, addr.first)) found++
+            }
             if (found > 0) {
                 withContext(Dispatchers.IO) { _logos.value = readLogos() }
                 player.syncPlaylist(_favorites.value)

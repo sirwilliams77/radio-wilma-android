@@ -20,7 +20,24 @@ enum class LogoMode { FIT, FILL }
 class LogoStore(private val context: Context) {
     private val dir = File(context.filesDir, "logos").apply { mkdirs() }
 
-    private fun prefix(id: String): String = id.filter { it.isLetterOrDigit() }.take(48).ifEmpty { "x" } + "_"
+    /**
+     * File name prefix of a station. Short ids keep the old scheme (letters and digits), so existing logos stay.
+     * Long ids (stream addresses) used to be cut at 48 characters, which gave the same prefix, and so the same logo,
+     * to different stations of one host; those get a hash of the whole id instead.
+     */
+    private fun prefix(id: String): String {
+        val a = id.filter { it.isLetterOrDigit() }
+        if (a.isEmpty()) return "x_"
+        if (a.length < 48) return a + "_"
+        val h = java.security.MessageDigest.getInstance("SHA-1").digest(id.toByteArray()).joinToString("") { "%02x".format(it) }.take(16)
+        return a.take(24) + h + "_"
+    }
+
+    /** Deletes the logo files of all stations except the given ones (also the leftovers of removed stations). */
+    fun retainOnly(ids: Collection<String>) {
+        val keep = ids.map { prefix(it) }
+        dir.listFiles()?.filter { f -> keep.none { f.name.startsWith(it) } }?.forEach { it.delete() }
+    }
 
     /** The newest logo file of the station, or null. The file name carries a timestamp, so a new logo is a new URI. */
     fun file(id: String): File? =

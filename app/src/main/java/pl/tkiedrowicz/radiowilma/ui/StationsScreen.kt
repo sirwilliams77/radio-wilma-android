@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.tkiedrowicz.radiowilma.MainViewModel
 import pl.tkiedrowicz.radiowilma.LogoPick
+import pl.tkiedrowicz.radiowilma.CsvRow
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -86,6 +87,77 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
     var busy by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf("") }
     val ctx = LocalContext.current
+
+    var csvMenu by remember { mutableStateOf(false) }
+    var clearAsk by remember { mutableStateOf(false) }
+    if (clearAsk) {
+        ClearListDialog(
+            count = favorites.size,
+            onConfirm = {
+                clearAsk = false
+                vm.clearFavorites()
+                info = ctx.getString(R.string.csv_cleared)
+            },
+            onDismiss = { clearAsk = false },
+        )
+    }
+    var csvRows by remember { mutableStateOf<List<CsvRow>?>(null) }
+    val csvSaver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
+        if (uri != null) vm.csvSave(uri) { ok -> info = ctx.getString(if (ok) R.string.csv_saved else R.string.csv_save_fail) }
+    }
+    val csvOpener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) vm.csvLoad(uri) { rows ->
+            if (rows.isNullOrEmpty()) info = ctx.getString(R.string.csv_empty) else csvRows = rows
+        }
+    }
+    if (csvMenu) {
+        CsvMenuDialog(
+            backupCount = vm.csvBackupCount(),
+            onSave = {
+                csvMenu = false
+                if (favorites.isEmpty()) info = ctx.getString(R.string.csv_nothing) else csvSaver.launch("playlist.csv")
+            },
+            onShare = {
+                csvMenu = false
+                val f = if (favorites.isEmpty()) null else vm.csvShareFile()
+                if (f == null) {
+                    info = ctx.getString(if (favorites.isEmpty()) R.string.csv_nothing else R.string.csv_save_fail)
+                } else {
+                    val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/csv"
+                        putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, ctx.getString(R.string.csv_share_title))
+                        addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    ctx.startActivity(android.content.Intent.createChooser(send, ctx.getString(R.string.csv_share)))
+                }
+            },
+            onImport = {
+                csvMenu = false
+                csvOpener.launch(arrayOf("*/*"))
+            },
+            onRestore = {
+                csvMenu = false
+                vm.csvLoadBackup { rows -> if (rows.isNullOrEmpty()) info = ctx.getString(R.string.csv_empty) else csvRows = rows }
+            },
+            onClear = if (favorites.isEmpty()) null else ({ csvMenu = false; clearAsk = true }),
+            onDismiss = { csvMenu = false },
+        )
+    }
+    val csvPending = csvRows
+    if (csvPending != null) {
+        CsvImportDialog(
+            parsed = csvPending,
+            existing = favorites,
+            onApply = { rows, append ->
+                val n = vm.csvApply(rows, append)
+                info = ctx.getString(R.string.csv_done, n)
+                csvRows = null
+            },
+            onDismiss = { csvRows = null },
+        )
+    }
     if (addOpen) {
         AddStationDialog(
             onAdd = { name, url ->
@@ -146,6 +218,8 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
     Column(Modifier.fillMaxSize().background(Background).padding(horizontal = 16.dp)) {
         ScreenTitle(stringResource(R.string.stations_title), stringResource(R.string.stations_sub, favorites.size), Modifier.padding(top = 14.dp, bottom = if (favorites.isEmpty()) 12.dp else 4.dp))
         ActionButton(stringResource(R.string.btn_add_url), { addOpen = true }, modifier = Modifier.fillMaxWidth())
+        ActionButton(stringResource(R.string.csv_btn), { csvMenu = true }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
+        if (favorites.isEmpty() && info.isNotEmpty()) Text(info, color = p.label, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         if (favorites.isNotEmpty()) {
             Text(stringResource(R.string.hint_tap_circle), color = p.label, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
             ActionButton(
