@@ -4,6 +4,7 @@ package pl.tkiedrowicz.radiowilma
 
 import android.app.Application
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import android.media.AudioManager
 import androidx.compose.ui.graphics.ImageBitmap
@@ -18,6 +19,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 data class SearchUi(
@@ -35,6 +37,8 @@ data class WeatherUi(
     val info: WeatherInfo? = null,
     val message: String = "",
     val busy: Boolean = false,
+    /** Places found for the typed name when there is more than one: the user picks the right one. */
+    val places: List<GeoPlace> = emptyList(),
 )
 
 data class UpdateUi(
@@ -93,6 +97,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // The last played station is shown (not started) after the app is opened.
         player.onStationChanged = { prefs.lastStationId = it.id }
         loadLogos()
+        AlarmScheduler.rescheduleAll(app)
         val last = prefs.lastStationId
         val station = _favorites.value.firstOrNull { it.id == last } ?: _favorites.value.firstOrNull()
         if (station != null) player.prepareSelection(station)
@@ -151,7 +156,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun addFavorite(s: Station) {
         if (isFavorite(s)) return
-        updateFavorites(_favorites.value + s)
+        updateFavorites(_favorites.value + s.copy(favicon = ""))
+        // The logo seen in the search results comes with the station.
+        if (s.favicon.isNotBlank()) {
+            viewModelScope.launch {
+                if (!withContext(Dispatchers.IO) { logoStore.has(s.id) } && fetchLogoNow(s)) {
+                    withContext(Dispatchers.IO) { _logos.value = readLogos() }
+                    player.syncPlaylist(_favorites.value)
+                }
+            }
+        }
+    }
+
+    // ----- logos in the search results -----
+
+    private val _resultLogos = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    val resultLogos: StateFlow<Map<String, ImageBitmap>> = _resultLogos.asStateFlow()
+    private val resultLogoTried = HashSet<String>()
+    private val resultLogoGate = kotlinx.coroutines.sync.Semaphore(4)
+
+    /** Loads the catalogue logo of a search result (once per station, a few downloads at a time). */
+    fun loadResultLogo(s: Station) {
+        if (s.favicon.isBlank() || _resultLogos.value.containsKey(s.id)) return
+        if (!resultLogoTried.add(s.id)) return
+        viewModelScope.launch {
+            val bmp = resultLogoGate.withPermit {
+                withContext(Dispatchers.IO) {
+                    RadioBrowserApi.downloadImage(s.favicon)?.let { logoStore.thumb(it, logoMode()) }
+                }
+            }
+            if (bmp != null) _resultLogos.value = _resultLogos.value + (s.id to bmp.asImageBitmap())
+        }
     }
 
     fun removeFavorite(s: Station) {
@@ -187,10 +222,46 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch(Dispatchers.IO) { _logos.value = readLogos() }
     }
 
+    private fun logoMode(): LogoMode = if (prefs.logoFill) LogoMode.FILL else LogoMode.FIT
+
+    fun logoFill(): Boolean = prefs.logoFill
+    fun setLogoFill(fill: Boolean) {
+        prefs.logoFill = fill
+    }
+
+    /** Matches the picked files to favourite stations by name; [onDone] gets one entry per file. */
+    fun matchLogoFiles(uris: List<Uri>, onDone: (List<LogoPick>) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val named = uris.map { it to logoStore.displayName(it) }
+            val picks = LogoMatch.match(named, _favorites.value)
+            withContext(Dispatchers.Main) { onDone(picks) }
+        }
+    }
+
+    /** Small preview of a picked image for the list of files (call from a background thread). */
+    fun previewLogo(uri: Uri): Bitmap? = logoStore.preview(uri)
+
+    /** Stores every matched file as the logo of its station; [onDone] gets the number of saved logos. */
+    fun saveLogoPicks(picks: List<LogoPick>, onDone: (Int) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val mode = logoMode()
+            var saved = 0
+            for (pick in picks) {
+                val id = pick.stationId ?: continue
+                if (logoStore.save(id, pick.uri, mode)) saved++
+            }
+            if (saved > 0) {
+                _logos.value = readLogos()
+                withContext(Dispatchers.Main) { player.syncPlaylist(_favorites.value) }
+            }
+            withContext(Dispatchers.Main) { onDone(saved) }
+        }
+    }
+
     /** Stores the picked image as the logo of [s]; the notification playlist is refreshed afterwards. */
     fun setLogo(s: Station, uri: Uri) {
         viewModelScope.launch(Dispatchers.IO) {
-            val ok = logoStore.save(s.id, uri)
+            val ok = logoStore.save(s.id, uri, logoMode())
             if (ok) {
                 _logos.value = readLogos()
                 withContext(Dispatchers.Main) { player.syncPlaylist(_favorites.value) }
@@ -200,9 +271,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Downloads the catalogue logo of one station. Returns true when a logo was stored. */
     private suspend fun fetchLogoNow(s: Station): Boolean {
-        val addr = RadioBrowserApi.faviconUrl(s.id) ?: return false
+        val addr = s.favicon.ifBlank { RadioBrowserApi.faviconUrl(s.id) } ?: return false
         val bytes = RadioBrowserApi.downloadImage(addr) ?: return false
-        return logoStore.saveBytes(s.id, bytes)
+        return logoStore.saveBytes(s.id, bytes, logoMode())
     }
 
     /** Button in the logo dialog: [onDone] gets true on success. */
@@ -279,6 +350,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun weatherQuery(): String = prefs.weatherQuery
 
+    /** Searches the typed name; one match is used at once, several matches are listed so that the right one can be chosen. */
     fun setWeatherPlace(query: String) {
         val q = query.trim()
         prefs.weatherQuery = q
@@ -288,21 +360,66 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _weather.value = WeatherUi(message = str(R.string.wx_off))
             return
         }
-        _weather.update { it.copy(busy = true, message = str(R.string.wx_searching)) }
+        _weather.update { it.copy(busy = true, message = str(R.string.wx_searching), places = emptyList()) }
         viewModelScope.launch {
             try {
-                val point = WeatherApi.geocode(q, Lang.code(getApplication<Application>()))
-                if (point == null) {
-                    _weather.update { it.copy(busy = false, message = str(R.string.wx_not_found)) }
-                } else {
-                    geo = point
-                    prefs.saveGeoPoint(point)
-                    refreshWeather()
+                val found = WeatherApi.searchPlaces(q, Lang.code(getApplication<Application>()))
+                when {
+                    found.isEmpty() -> _weather.update { it.copy(busy = false, message = str(R.string.wx_not_found)) }
+                    found.size == 1 -> applyPoint(GeoPoint(found[0].name, found[0].lat, found[0].lon))
+                    else -> _weather.update { it.copy(busy = false, message = str(R.string.wx_pick), places = found) }
                 }
             } catch (e: Exception) {
                 _weather.update { it.copy(busy = false, message = str(R.string.wx_no_conn)) }
             }
         }
+    }
+
+    /** The user picked one of the listed places. */
+    fun choosePlace(place: GeoPlace) {
+        _weather.update { it.copy(busy = true, message = str(R.string.wx_searching), places = emptyList()) }
+        viewModelScope.launch { applyPoint(GeoPoint(place.name, place.lat, place.lon)) }
+    }
+
+    /** Weather for typed coordinates; [name] is only the label on the tile (empty = the coordinates). */
+    fun setWeatherCoords(latText: String, lonText: String, name: String) {
+        val lat = GeoTools.parseNumber(latText)
+        val lon = GeoTools.parseNumber(lonText)
+        if (lat == null || lon == null || !GeoTools.valid(lat, lon)) {
+            _weather.update { it.copy(message = str(R.string.wx_coords_bad)) }
+            return
+        }
+        val label = name.trim().ifEmpty { GeoTools.coordsLabel(lat, lon) }
+        _weather.update { it.copy(busy = true, message = str(R.string.wx_searching), places = emptyList()) }
+        viewModelScope.launch { applyPoint(GeoPoint(label, lat, lon)) }
+    }
+
+    /** Called after the location permission was granted: reads the position once and uses it. */
+    fun useMyLocation() {
+        _weather.update { it.copy(busy = true, message = str(R.string.wx_locating), places = emptyList()) }
+        GeoTools.locateOnce(getApplication<Application>()) { loc ->
+            if (loc == null) {
+                _weather.update { it.copy(busy = false, message = str(R.string.wx_loc_failed)) }
+            } else {
+                viewModelScope.launch {
+                    val name = withContext(Dispatchers.IO) {
+                        GeoTools.placeName(getApplication<Application>(), loc.latitude, loc.longitude, Lang.code(getApplication<Application>()))
+                    } ?: str(R.string.wx_my_place)
+                    applyPoint(GeoPoint(name, loc.latitude, loc.longitude))
+                }
+            }
+        }
+    }
+
+    fun locationDenied() {
+        _weather.update { it.copy(busy = false, message = str(R.string.wx_loc_denied)) }
+    }
+
+    private suspend fun applyPoint(point: GeoPoint) {
+        geo = point
+        prefs.weatherQuery = point.name
+        prefs.saveGeoPoint(point)
+        refreshWeather()
     }
 
     private suspend fun refreshWeather() {
@@ -313,6 +430,50 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: Exception) {
             _weather.update { it.copy(busy = false, message = str(R.string.wx_failed)) }
         }
+    }
+
+    // ----- alarm clock -----
+
+    private val _alarms = MutableStateFlow(prefs.loadAlarms())
+    val alarms: StateFlow<List<Alarm>> = _alarms.asStateFlow()
+
+    private val _alarmSettings = MutableStateFlow(prefs.alarmSettings)
+    val alarmSettings: StateFlow<AlarmSettings> = _alarmSettings.asStateFlow()
+
+    private fun persistAlarms(list: List<Alarm>) {
+        _alarms.value = list
+        prefs.saveAlarms(list)
+        AlarmScheduler.rescheduleAll(getApplication<Application>())
+    }
+
+    /** A new alarm at 7:00 on weekdays. */
+    fun addAlarm() {
+        val id = (_alarms.value.maxOfOrNull { it.id } ?: 0) + 1
+        persistAlarms(_alarms.value + Alarm(id = id, hour = 7, minute = 0, days = 0b0011111, enabled = true))
+    }
+
+    fun updateAlarm(alarm: Alarm) {
+        persistAlarms(_alarms.value.map { if (it.id == alarm.id) alarm else it })
+    }
+
+    fun deleteAlarm(id: Int) {
+        AlarmScheduler.cancel(getApplication<Application>(), id)
+        persistAlarms(_alarms.value.filterNot { it.id == id })
+    }
+
+    fun setAlarmRamp(on: Boolean) {
+        _alarmSettings.value = _alarmSettings.value.copy(ramp = on)
+        prefs.alarmSettings = _alarmSettings.value
+    }
+
+    fun setAlarmSnooze(minutes: Int) {
+        _alarmSettings.value = _alarmSettings.value.copy(snoozeMinutes = minutes)
+        prefs.alarmSettings = _alarmSettings.value
+    }
+
+    /** "Try it now": rings like an alarm with the station played last. */
+    fun testAlarm() {
+        AlarmScheduler.fireNow(getApplication<Application>())
     }
 
     // ----- update check -----

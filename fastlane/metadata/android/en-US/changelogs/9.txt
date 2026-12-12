@@ -1,0 +1,1 @@
+Version 1.4.0: alarm clock, logos from several files, logos in search results, weather by place list, coordinates or location.

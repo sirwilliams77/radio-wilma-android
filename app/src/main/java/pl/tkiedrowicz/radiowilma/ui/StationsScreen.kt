@@ -49,6 +49,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.tkiedrowicz.radiowilma.MainViewModel
+import pl.tkiedrowicz.radiowilma.LogoPick
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit) {
@@ -65,6 +77,11 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
         if (uri != null && st != null) vm.setLogo(st, uri)
     }
 
+    var bulk by remember { mutableStateOf<List<LogoPick>?>(null) }
+    val multiPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        if (uris.isNotEmpty()) vm.matchLogoFiles(uris) { bulk = it }
+    }
+
     var addOpen by rememberSaveable { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf("") }
@@ -79,9 +96,27 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
         )
     }
 
+    val bulkPicks = bulk
+    if (bulkPicks != null) {
+        BulkLogoDialog(
+            vm = vm,
+            picks = bulkPicks,
+            stations = favorites,
+            onPicks = { bulk = it },
+            onSave = {
+                vm.saveLogoPicks(bulkPicks) { n ->
+                    info = if (n > 0) ctx.getString(R.string.logos_saved, n) else ctx.getString(R.string.logo_read_fail)
+                }
+                bulk = null
+            },
+            onDismiss = { bulk = null },
+        )
+    }
+
     val dialogStation = favorites.firstOrNull { it.id == dialogId }
     if (dialogStation != null) {
         LogoDialog(
+            vm = vm,
             station = dialogStation,
             hasLogo = logos.containsKey(dialogStation.id),
             busy = busy,
@@ -127,6 +162,7 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
+            ActionButton(stringResource(R.string.btn_logo_bulk), { multiPicker.launch("image/*") }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp))
             if (info.isNotEmpty() && dialogId == null) Text(info, color = p.label, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
         }
 
@@ -182,7 +218,7 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
 
 /** Pop-up for one station: choose a logo from the phone or remove the current one. */
 @Composable
-private fun LogoDialog(station: Station, hasLogo: Boolean, busy: Boolean, info: String, onFetch: () -> Unit, onPick: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+private fun LogoDialog(vm: MainViewModel, station: Station, hasLogo: Boolean, busy: Boolean, info: String, onFetch: () -> Unit, onPick: () -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(18.dp)
     Dialog(onDismissRequest = onDismiss) {
@@ -198,10 +234,96 @@ private fun LogoDialog(station: Station, hasLogo: Boolean, busy: Boolean, info: 
             Text(stringResource(R.string.dlg_logo_title), color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
             Text(station.name, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(stringResource(R.string.dlg_logo_note), color = p.label, fontSize = 12.sp)
+            FitModeRow(vm)
             ActionButton(if (busy) stringResource(R.string.downloading) else stringResource(R.string.btn_logo_fetch), { if (!busy) onFetch() }, filled = true, modifier = Modifier.fillMaxWidth())
             if (info.isNotEmpty()) Text(info, color = p.accent, fontSize = 12.sp)
             ActionButton(stringResource(R.string.btn_logo_pick), onPick, modifier = Modifier.fillMaxWidth())
             if (hasLogo) ActionButton(stringResource(R.string.btn_logo_remove), onRemove, modifier = Modifier.fillMaxWidth())
+            ActionButton(stringResource(R.string.btn_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** "Whole logo" / "Fill the square": how a picked image is put into the square logo (kept for the next logos too). */
+@Composable
+private fun FitModeRow(vm: MainViewModel) {
+    val p = LocalPalette.current
+    var fill by remember { mutableStateOf(vm.logoFill()) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.logo_mode_label), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip(stringResource(R.string.logo_mode_fit), !fill, { fill = false; vm.setLogoFill(false) })
+            Chip(stringResource(R.string.logo_mode_fill), fill, { fill = true; vm.setLogoFill(true) })
+        }
+    }
+}
+
+/** Pop-up with the picked files: each file with the station it was matched to (changeable) and a preview. */
+@Composable
+private fun BulkLogoDialog(
+    vm: MainViewModel,
+    picks: List<LogoPick>,
+    stations: List<Station>,
+    onPicks: (List<LogoPick>) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(18.dp)
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(shape)
+                .background(Background)
+                .border(1.5.dp, p.frame, shape)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.dlg_bulk_title), color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text(stringResource(R.string.dlg_bulk_note), color = p.label, fontSize = 12.sp)
+            FitModeRow(vm)
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 340.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(picks.size) { i ->
+                    val pick = picks[i]
+                    var menu by remember { mutableStateOf(false) }
+                    val preview by produceState<ImageBitmap?>(null, pick.uri) {
+                        value = withContext(Dispatchers.IO) { vm.previewLogo(pick.uri)?.asImageBitmap() }
+                    }
+                    val chosen = stations.firstOrNull { it.id == pick.stationId }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(10.dp)).background(p.divider), contentAlignment = Alignment.Center) {
+                            val bmp = preview
+                            if (bmp != null) Image(bmp, contentDescription = null, contentScale = ContentScale.Fit, modifier = Modifier.size(52.dp))
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Text(pick.fileName, color = p.label, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Box {
+                                Chip(chosen?.name ?: stringResource(R.string.logo_skip), chosen != null, { menu = true })
+                                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.logo_skip)) },
+                                        onClick = {
+                                            onPicks(picks.mapIndexed { k, x -> if (k == i) x.copy(stationId = null) else x })
+                                            menu = false
+                                        },
+                                    )
+                                    for (st in stations) {
+                                        DropdownMenuItem(
+                                            text = { Text(st.name) },
+                                            onClick = {
+                                                onPicks(picks.mapIndexed { k, x -> if (k == i) x.copy(stationId = st.id) else x })
+                                                menu = false
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            ActionButton(stringResource(R.string.btn_logo_save_all), onSave, filled = true, enabled = picks.any { it.stationId != null }, modifier = Modifier.fillMaxWidth())
             ActionButton(stringResource(R.string.btn_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
         }
     }

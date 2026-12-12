@@ -62,8 +62,14 @@ import pl.tkiedrowicz.radiowilma.BuildConfig
 import pl.tkiedrowicz.radiowilma.MainViewModel
 import pl.tkiedrowicz.radiowilma.UpdateApi
 import androidx.compose.ui.platform.LocalUriHandler
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import pl.tkiedrowicz.radiowilma.GeoTools
 
-enum class SettingsPage { LOOK, WEATHER, SLEEP, LANGUAGE, ABOUT }
+enum class SettingsPage { LOOK, WEATHER, SLEEP, ALARM, LANGUAGE, ABOUT }
 
 @Composable
 fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, onExit: () -> Unit, onPage: (SettingsPage?) -> Unit) {
@@ -72,6 +78,7 @@ fun SettingsScreen(vm: MainViewModel, page: SettingsPage?, onExit: () -> Unit, o
         SettingsPage.LOOK -> SubScreen(stringResource(R.string.page_look), stringResource(R.string.tile_look_sub), onBack = { onPage(null) }) { LookContent(vm) }
         SettingsPage.WEATHER -> SubScreen(stringResource(R.string.page_weather), stringResource(R.string.page_weather_sub), onBack = { onPage(null) }) { WeatherContent(vm) }
         SettingsPage.SLEEP -> SubScreen(stringResource(R.string.page_sleep), stringResource(R.string.tile_sleep_sub), onBack = { onPage(null) }) { SleepContent(vm) }
+        SettingsPage.ALARM -> SubScreen(stringResource(R.string.page_alarm), stringResource(R.string.tile_alarm_sub), onBack = { onPage(null) }) { AlarmContent(vm) }
         SettingsPage.LANGUAGE -> SubScreen(stringResource(R.string.page_language), stringResource(R.string.page_language_sub), onBack = { onPage(null) }) { LanguageContent(vm) }
         SettingsPage.ABOUT -> SubScreen(stringResource(R.string.page_about), "Radio Wilma", onBack = { onPage(null) }) { AboutContent(vm) }
     }
@@ -86,6 +93,7 @@ private fun SettingsHome(onPage: (SettingsPage?) -> Unit, onExit: () -> Unit) {
             Triple(SettingsPage.LOOK, stringResource(R.string.tile_look), stringResource(R.string.tile_look_sub)),
             Triple(SettingsPage.WEATHER, stringResource(R.string.tile_weather), stringResource(R.string.tile_weather_sub)),
             Triple(SettingsPage.SLEEP, stringResource(R.string.tile_sleep), stringResource(R.string.tile_sleep_sub)),
+            Triple(SettingsPage.ALARM, stringResource(R.string.tile_alarm), stringResource(R.string.tile_alarm_sub)),
             Triple(SettingsPage.LANGUAGE, stringResource(R.string.tile_language), stringResource(R.string.tile_language_sub)),
             Triple(SettingsPage.ABOUT, stringResource(R.string.tile_about), stringResource(R.string.tile_about_sub)),
         )
@@ -171,7 +179,23 @@ private fun LookContent(vm: MainViewModel) {
 private fun WeatherContent(vm: MainViewModel) {
     val p = LocalPalette.current
     val ui by vm.weather.collectAsState()
+    val context = LocalContext.current
     var city by remember { mutableStateOf(vm.weatherQuery()) }
+    var lat by remember { mutableStateOf("") }
+    var lon by remember { mutableStateOf("") }
+    var label by remember { mutableStateOf("") }
+    var pasteNote by remember { mutableStateOf("") }
+    val locationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) vm.useMyLocation() else vm.locationDenied()
+    }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = TextPrimary,
+        unfocusedTextColor = TextPrimary,
+        cursorColor = p.accent,
+        focusedBorderColor = p.accent,
+        unfocusedBorderColor = p.frame,
+        focusedLabelColor = p.accent,
+    )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedTextField(
             value = city,
@@ -183,14 +207,7 @@ private fun WeatherContent(vm: MainViewModel) {
             shape = RoundedCornerShape(14.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { vm.setWeatherPlace(city) }),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = TextPrimary,
-                unfocusedTextColor = TextPrimary,
-                cursorColor = p.accent,
-                focusedBorderColor = p.accent,
-                unfocusedBorderColor = p.frame,
-                focusedLabelColor = p.accent,
-            ),
+            colors = fieldColors,
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionButton(stringResource(R.string.btn_save), { vm.setWeatherPlace(city) }, filled = true, enabled = !ui.busy)
@@ -198,6 +215,26 @@ private fun WeatherContent(vm: MainViewModel) {
                 city = ""
                 vm.setWeatherPlace("")
             })
+        }
+        if (ui.places.isNotEmpty()) {
+            Text(stringResource(R.string.wx_pick), color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            for (place in ui.places) {
+                val shape = RoundedCornerShape(12.dp)
+                Text(
+                    place.label,
+                    color = TextPrimary,
+                    fontSize = 15.sp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shape)
+                        .border(1.5.dp, p.frame, shape)
+                        .clickable(role = Role.Button) {
+                            city = place.name
+                            vm.choosePlace(place)
+                        }
+                        .padding(14.dp),
+                )
+            }
         }
         val info = ui.info
         if (info != null) {
@@ -212,6 +249,60 @@ private fun WeatherContent(vm: MainViewModel) {
             }
         }
         if (ui.message.isNotEmpty()) Text(ui.message, color = p.label, fontSize = 13.sp)
+
+        Text(stringResource(R.string.wx_coords_title), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 8.dp))
+        Text(stringResource(R.string.wx_coords_hint), color = p.label, fontSize = 12.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = lat,
+                onValueChange = { lat = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text(stringResource(R.string.wx_lat), color = p.label) },
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors,
+            )
+            OutlinedTextField(
+                value = lon,
+                onValueChange = { lon = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text(stringResource(R.string.wx_lon), color = p.label) },
+                shape = RoundedCornerShape(14.dp),
+                colors = fieldColors,
+            )
+        }
+        OutlinedTextField(
+            value = label,
+            onValueChange = { label = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            label = { Text(stringResource(R.string.wx_label), color = p.label) },
+            shape = RoundedCornerShape(14.dp),
+            colors = fieldColors,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ActionButton(stringResource(R.string.btn_paste), {
+                val clip = (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip
+                val text = clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+                val pair = GeoTools.parsePair(text)
+                if (pair != null) {
+                    lat = pair.first.toString()
+                    lon = pair.second.toString()
+                    pasteNote = ""
+                } else {
+                    pasteNote = context.getString(R.string.wx_paste_bad)
+                }
+            })
+            ActionButton(stringResource(R.string.btn_save_coords), { vm.setWeatherCoords(lat, lon, label) }, filled = true, enabled = !ui.busy)
+        }
+        if (pasteNote.isNotEmpty()) Text(pasteNote, color = p.accent, fontSize = 12.sp)
+
+        ActionButton(stringResource(R.string.btn_my_location), {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (granted) vm.useMyLocation() else locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+        }, modifier = Modifier.fillMaxWidth(), enabled = !ui.busy)
+        Text(stringResource(R.string.wx_loc_note), color = p.label, fontSize = 12.sp)
         Text(
             stringResource(R.string.weather_credit),
             color = p.label, fontSize = 12.sp,

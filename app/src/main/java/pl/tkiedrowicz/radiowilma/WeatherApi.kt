@@ -42,6 +42,27 @@ object WeatherApi {
         GeoPoint(r.optString("name", query.trim()), r.getDouble("latitude"), r.getDouble("longitude"))
     }
 
+    /** Up to [count] places matching the name, with their region, so that the right one can be chosen. */
+    suspend fun searchPlaces(query: String, language: String = "pl", count: Int = 8): List<GeoPlace> = withContext(Dispatchers.IO) {
+        val url = "https://geocoding-api.open-meteo.com/v1/search".toHttpUrl().newBuilder()
+            .addQueryParameter("name", query.trim())
+            .addQueryParameter("count", count.toString())
+            .addQueryParameter("language", language)
+            .addQueryParameter("format", "json")
+            .build()
+        val results = JSONObject(get(url.toString())).optJSONArray("results") ?: return@withContext emptyList()
+        (0 until results.length()).map { i ->
+            val r = results.getJSONObject(i)
+            GeoPlace(
+                name = r.optString("name", query.trim()),
+                region = r.optString("admin1", ""),
+                country = r.optString("country_code", ""),
+                lat = r.getDouble("latitude"),
+                lon = r.getDouble("longitude"),
+            )
+        }
+    }
+
     suspend fun current(point: GeoPoint): WeatherInfo = withContext(Dispatchers.IO) {
         val url = "https://api.open-meteo.com/v1/forecast".toHttpUrl().newBuilder()
             .addQueryParameter("latitude", point.lat.toString())

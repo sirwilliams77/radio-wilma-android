@@ -44,6 +44,7 @@ fun SearchScreen(vm: MainViewModel, onPlayed: () -> Unit) {
     val p = LocalPalette.current
     val ui by vm.search.collectAsState()
     val favorites by vm.favorites.collectAsState()
+    val resultLogos by vm.resultLogos.collectAsState()
 
     // The first time the tab is opened it shows the most popular stations of the chosen country.
     LaunchedEffect(Unit) {
@@ -96,6 +97,7 @@ fun SearchScreen(vm: MainViewModel, onPlayed: () -> Unit) {
             items(ui.results, key = { it.id }) { s ->
                 val shape = RoundedCornerShape(14.dp)
                 val inFavorites = favorites.any { it.id == s.id }
+                LaunchedEffect(s.id) { vm.loadResultLogo(s) }
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -104,7 +106,7 @@ fun SearchScreen(vm: MainViewModel, onPlayed: () -> Unit) {
                         .padding(12.dp),
                 ) {
                     Row(horizontalArrangement = spacedBy(12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                        StationAvatar(s.initials, false)
+                        StationAvatar(s.initials, false, logo = resultLogos[s.id])
                         Column(Modifier.weight(1f)) {
                             Text(s.name, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(s.meta, color = p.label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -124,6 +124,7 @@ object RadioBrowserApi {
                 tags = o.optString("tags"),
                 bitrate = o.optInt("bitrate"),
                 codec = o.optString("codec"),
+                favicon = o.optString("favicon").trim().let { if (it.startsWith("http")) it else "" },
             )
         }
         return out

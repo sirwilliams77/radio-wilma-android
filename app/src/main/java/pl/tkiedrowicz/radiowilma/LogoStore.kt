@@ -6,8 +6,15 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
 import android.net.Uri
+import android.provider.OpenableColumns
 import java.io.File
+
+/** How a picked image is put into the square logo. */
+enum class LogoMode { FIT, FILL }
 
 /** Station logos chosen by the user: small square PNG files in the app's private folder (one per station id). */
 class LogoStore(private val context: Context) {
@@ -23,16 +30,36 @@ class LogoStore(private val context: Context) {
 
     fun bitmap(id: String): Bitmap? = file(id)?.let { BitmapFactory.decodeFile(it.path) }
 
-    /** Reads the picked image, fits it into a transparent SIZE x SIZE square (nothing is cropped) and stores it. */
-    fun save(id: String, uri: Uri): Boolean {
+    /** Name of a picked file (for matching it to a station), or an empty text. */
+    fun displayName(uri: Uri): String = try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0).orEmpty() else ""
+        }.orEmpty()
+    } catch (e: Exception) {
+        ""
+    }
+
+    /** A small preview of a picked image (about 96 px), or null. */
+    fun preview(uri: Uri): Bitmap? = decode(uri, 96)
+
+    private fun decode(uri: Uri, target: Int): Bitmap? {
         return try {
             val resolver = context.contentResolver
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return false
-            val opts = BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
-            val src = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return false
-            store(id, src)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+            val opts = BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight, target) }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    /** Reads the picked image and stores it as the logo of the station (see [LogoMode]). */
+    fun save(id: String, uri: Uri, mode: LogoMode = LogoMode.FIT): Boolean {
+        val src = decode(uri, SIZE) ?: return false
+        return try {
+            store(id, src, mode)
             true
         } catch (e: Exception) {
             false
@@ -40,37 +67,95 @@ class LogoStore(private val context: Context) {
     }
 
     /** Same as [save], for an image downloaded from the internet (PNG/JPG/WEBP/GIF/ICO bytes). */
-    fun saveBytes(id: String, data: ByteArray): Boolean {
+    fun saveBytes(id: String, data: ByteArray, mode: LogoMode = LogoMode.FIT): Boolean {
         return try {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
             if (bounds.outWidth < 16 || bounds.outHeight < 16) return false
-            val opts = BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight) }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight, SIZE) }
             val src = BitmapFactory.decodeByteArray(data, 0, data.size, opts) ?: return false
-            store(id, src)
+            store(id, src, mode)
             true
         } catch (e: Exception) {
             false
         }
     }
 
-    private fun sampleFor(w: Int, h: Int): Int {
+    private fun sampleFor(w: Int, h: Int, target: Int): Int {
         var sample = 1
-        while (maxOf(w, h) / (sample * 2) >= SIZE) sample *= 2
+        while (maxOf(w, h) / (sample * 2) >= target) sample *= 2
         return sample
     }
 
-    private fun store(id: String, src: Bitmap) {
-        val scale = SIZE.toFloat() / maxOf(src.width, src.height)
-        val w = maxOf(1, (src.width * scale).toInt())
-        val h = maxOf(1, (src.height * scale).toInt())
-        val scaled = Bitmap.createScaledBitmap(src, w, h, true)
-        val square = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        Canvas(square).drawBitmap(scaled, (SIZE - w) / 2f, (SIZE - h) / 2f, null)
+    /**
+     * Transparent logos that are mostly dark (e.g. black lettering) would vanish on the dark tiles, so they are put on a
+     * light rounded plate. Logos with their own background and light transparent logos stay as they are.
+     */
+    private fun needsLightPlate(src: Bitmap): Boolean {
+        if (!src.hasAlpha()) return false
+        val small = Bitmap.createScaledBitmap(src, 48, 48, true)
+        var transparent = 0
+        var opaque = 0
+        var lum = 0.0
+        for (y in 0 until 48) for (x in 0 until 48) {
+            val px = small.getPixel(x, y)
+            if (Color.alpha(px) < 128) transparent++
+            else {
+                opaque++
+                lum += 0.114 * Color.blue(px) + 0.587 * Color.green(px) + 0.299 * Color.red(px)
+            }
+        }
+        val transparentShare = transparent / (48.0 * 48.0)
+        val avg = if (opaque > 0) lum / opaque else 255.0
+        return transparentShare > 0.12 && avg < 110
+    }
+
+    /** A small logo for the search results list (same look as a stored logo, not saved), or null when the bytes are no image. */
+    fun thumb(data: ByteArray, mode: LogoMode = LogoMode.FIT): Bitmap? {
+        return try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+            if (bounds.outWidth < 16 || bounds.outHeight < 16) return null
+            val opts = BitmapFactory.Options().apply { inSampleSize = sampleFor(bounds.outWidth, bounds.outHeight, THUMB) }
+            val src = BitmapFactory.decodeByteArray(data, 0, data.size, opts) ?: return null
+            render(src, mode, THUMB)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun store(id: String, src: Bitmap, mode: LogoMode) {
+        val square = render(src, mode, SIZE)
         remove(id)
         File(dir, prefix(id) + System.currentTimeMillis() + ".png").outputStream().use {
             square.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
+    }
+
+    private fun render(src: Bitmap, mode: LogoMode, size: Int): Bitmap {
+        val SIZE = size
+        val square = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(square)
+        val plate = needsLightPlate(src)
+        val inner = if (plate) SIZE * 0.84f else SIZE.toFloat()
+        if (plate) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFEDEDED.toInt() }
+            canvas.drawRoundRect(RectF(0f, 0f, SIZE.toFloat(), SIZE.toFloat()), SIZE * 0.16f, SIZE * 0.16f, paint)
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val offset = (SIZE - inner) / 2f
+        if (mode == LogoMode.FILL && !plate) {
+            val scale = SIZE.toFloat() / minOf(src.width, src.height)
+            val w = src.width * scale
+            val h = src.height * scale
+            canvas.drawBitmap(src, null, RectF((SIZE - w) / 2f, (SIZE - h) / 2f, (SIZE + w) / 2f, (SIZE + h) / 2f), paint)
+        } else {
+            val scale = inner / maxOf(src.width, src.height)
+            val w = src.width * scale
+            val h = src.height * scale
+            canvas.drawBitmap(src, null, RectF(offset + (inner - w) / 2f, offset + (inner - h) / 2f, offset + (inner + w) / 2f, offset + (inner + h) / 2f), paint)
+        }
+        return square
     }
 
     fun has(id: String): Boolean = file(id) != null
@@ -81,5 +166,6 @@ class LogoStore(private val context: Context) {
 
     companion object {
         const val SIZE = 256
+        const val THUMB = 96
     }
 }

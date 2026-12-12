@@ -48,6 +48,49 @@ class Prefs(context: Context) {
         sp.edit().putString("favorites", arr.toString()).apply()
     }
 
+    /** true = a picked logo fills the whole square (cropped), false = the whole logo is visible. */
+    var logoFill: Boolean
+        get() = sp.getBoolean("logoFill", false)
+        set(value) = sp.edit().putBoolean("logoFill", value).apply()
+
+    // ----- alarm clock -----
+
+    fun loadAlarms(): List<Alarm> {
+        val raw = sp.getString("alarms", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                Alarm(
+                    id = o.getInt("id"),
+                    hour = o.getInt("hour").coerceIn(0, 23),
+                    minute = o.getInt("minute").coerceIn(0, 59),
+                    days = o.optInt("days", 0),
+                    enabled = o.optBoolean("enabled", true),
+                    stationId = o.optString("station", ""),
+                )
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    fun saveAlarms(list: List<Alarm>) {
+        val arr = JSONArray()
+        list.forEach { a ->
+            arr.put(
+                JSONObject()
+                    .put("id", a.id).put("hour", a.hour).put("minute", a.minute)
+                    .put("days", a.days).put("enabled", a.enabled).put("station", a.stationId)
+            )
+        }
+        sp.edit().putString("alarms", arr.toString()).apply()
+    }
+
+    var alarmSettings: AlarmSettings
+        get() = AlarmSettings(sp.getBoolean("alarmRamp", true), sp.getInt("alarmSnooze", 10))
+        set(v) = sp.edit().putBoolean("alarmRamp", v.ramp).putInt("alarmSnooze", v.snoozeMinutes).apply()
+
     var themeName: String
         get() = sp.getString("theme", "Niebieski") ?: "Niebieski"
         set(value) = sp.edit().putString("theme", value).apply()

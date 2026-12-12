@@ -11,6 +11,8 @@ data class Station(
     val tags: String = "",
     val bitrate: Int = 0,
     val codec: String = "",
+    /** Logo address from the catalogue (only set for search results; not saved with favourites). */
+    val favicon: String = "",
 ) {
     /** Up to two letters shown in a circle instead of the station logo. */
     val initials: String
@@ -53,6 +55,12 @@ data class WeatherInfo(
 )
 
 data class GeoPoint(val name: String, val lat: Double, val lon: Double)
+
+/** One result of the place search: [label] tells places with the same name apart (region, country). */
+data class GeoPlace(val name: String, val region: String, val country: String, val lat: Double, val lon: Double) {
+    val label: String
+        get() = listOf(name, region, country).filter { it.isNotBlank() }.joinToString(", ")
+}
 
 data class PlayerState(
     val station: Station? = null,

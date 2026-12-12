@@ -2,7 +2,7 @@
 
 Aplikacja radia internetowego na telefon w stylu serii **Radio Wilma 4.0** (ESP32-S3): czarne tło, niebieskie ramki, duży zegar, pogoda, wirujący winyl, equalizer, ulubione stacje, wyszukiwarka w katalogu radio-browser.info i motywy kolorów takie same jak w panelu WWW radia.
 
-Wersja **1.3.2**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
+Wersja **1.4.0**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
 
 > Kod, dokumentacja i makieta powstały z pomocą asystenta AI (Claude, Anthropic); całość została zaprojektowana, przetestowana i jest wydawana przez autora.
 
@@ -16,12 +16,13 @@ Wersja **1.3.2**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICEN
 - Układ pionowy i poziomy.
 - **Ekran odtwarzacza** jak w radiu Wilma: zegar i data, temperatura z miastem i ikoną pogody, nazwa stacji, wykonawca i tytuł z danych strumienia (ICY), winyl, equalizer, głośność, poprzednia i następna stacja, pasek informacji (numer na liście, jakość, kodek, gatunek, strefa czasowa).
 - **Stacje:** lista ulubionych, zmiana kolejności strzałkami, usuwanie, **dodawanie stacji z adresu URL** (np. adres strumienia z radia Wilma 4.0).
-- **Logo stacji:** dotknij kółka przy stacji, aby wgrać obraz z telefonu albo pobrać logo z katalogu (też hurtowo: „Pobierz brakujące logo”). Logo pojawia się na liście, na ekranie głównym i na kafelku ekranu blokady.
-- **Szukaj:** katalog radio-browser.info (tylko sprawdzone, działające strumienie, bez HLS i playlist, jak w radiu Wilma 4.0), filtry kraju, gatunku i minimalnej jakości; „Graj” albo „Dodaj do ulubionych”.
+- **Logo stacji:** dotknij kółka przy stacji, aby wgrać obraz z telefonu albo pobrać logo z katalogu (też hurtowo: „Pobierz brakujące logo”). Logo pojawia się na liście, na ekranie głównym i na kafelku ekranu blokady. Przycisk **„Logo z kilku plików”** pozwala wybrać wiele obrazów naraz: aplikacja dopasowuje je do stacji po nazwie pliku (każde dopasowanie można zmienić lub pominąć). Tryb **„Całe logo” / „Wypełnij kwadrat”** dotyczy wgrywanych plików. Ciemne, przezroczyste logo dostaje jasną podkładkę, żeby było widać je na ciemnym tle.
+- **Budzik:** Ustawienia → Budzik. Dowolna liczba budzików, dni tygodnia albo jednorazowo, wybrana stacja albo ostatnio słuchana. Głośność narasta przez minutę (można wyłączyć), drzemka 5/10/15 min, przycisk „Wypróbuj teraz”. Budzik zapala ekran z dużym zegarem i przyciskami „Drzemka” i „Stop” (także nad ekranem blokady). Gdy radio nie połączy się w ok. 25 s, gra dzwonek alarmu telefonu. Budziki przeżywają restart telefonu. Budzik używa systemowego alarmu (`setAlarmClock`) z uprawnieniem do dokładnych alarmów, które system przyznaje automatycznie.
+- **Szukaj:** logo stacji widać już na liście wyników (jak w Radio Wilma Player), więc łatwo wybrać właściwą stację o podobnej nazwie; katalog radio-browser.info (tylko sprawdzone, działające strumienie, bez HLS i playlist, jak w radiu Wilma 4.0), filtry kraju, gatunku i minimalnej jakości; „Graj” albo „Dodaj do ulubionych”.
 - **Język:** interfejs po polsku i po angielsku; wybór w Ustawieniach (Polski, English albo język systemu), zmiana od razu. Domyślnie polski. Nazwy stacji i tytuły utworów pochodzą ze strumieni i nie są tłumaczone.
 - **Aktualizacje:** w Ustawienia → O aplikacji jest przycisk „Sprawdź aktualizację”: aplikacja pyta GitHub o najnowsze wydanie (tylko po dotknięciu przycisku) i, gdy jest nowsza wersja, otwiera stronę pobierania na tkiedrowicz.pl. Niczego nie instaluje sama.
 - **Wygląd:** pięć motywów (Niebieski, Bursztynowy, Zielony retro, Biało-szary, Czerwony), jak w panelu radia.
-- **Pogoda:** wpisz miejscowość, dane z Open-Meteo, odświeżanie co 20 minut; realistyczne ikony pogody (dzień i noc) wygenerowane z pomocą AI.
+- **Pogoda:** wpisz miejscowość (przy kilku trafieniach wybierasz z listy), podaj **współrzędne** (z przyciskiem „Wklej ze schowka”, np. skopiowane z Map Google) albo dotknij **„Użyj mojej lokalizacji”**; dane z Open-Meteo, odświeżanie co 20 minut; realistyczne ikony pogody (dzień i noc) wygenerowane z pomocą AI.
 - **Wyłącznik czasowy:** 15, 30, 45, 60, 90 lub 120 minut.
 - **O aplikacji:** duże logo Radio Wilma z napisem autora krążącym wokół niego, wersja i licencje.
 
@@ -30,7 +31,8 @@ Ograniczenia pierwszej wersji:
 - Equalizer jest **animowany dla ozdoby**: Android nie daje widma strumienia bez zgody na mikrofon, więc słupki nie odzwierciedlają dokładnie dźwięku.
 - Logo z katalogu bywa nieaktualne lub go brakuje (wtedy zostaje kółko z inicjałami albo logo wgrane ręcznie). Zmiana logo grającej właśnie stacji pojawia się na ekranie blokady po jej ponownym włączeniu.
 - Stacje, które nie wysyłają tytułów utworów w strumieniu, pokazują „Brak informacji o utworze”.
-- Nie ma jeszcze sterowania radiem Wilma przez sieć, budzika ani importu i eksportu listy stacji. To plan na kolejne wersje.
+- Nie ma jeszcze sterowania radiem Wilma przez sieć ani importu i eksportu listy stacji. To plan na kolejne wersje.
+- **Budzik na telefonach z agresywnym oszczędzaniem baterii** (Xiaomi, Samsung, Huawei i inne) może wymagać wyłączenia optymalizacji baterii dla aplikacji (w ustawieniach budzika jest przycisk do tego). Zachowanie zależy od telefonu i nakładki producenta.
 - Edycja pojedynczych kolorów (poza motywami) jeszcze nie jest dostępna.
 
 ## Jak zbudować i zainstalować
@@ -49,7 +51,7 @@ Potrzebujesz **Android Studio** (darmowe, https://developer.android.com/studio) 
 
 1. Wejdź w **Szukaj**, a wyniki dla Polski pojawią się od razu. Wpisz nazwę, np. „jazz”, i zatwierdź.
 2. Przy wybranej stacji dotknij **Dodaj do ulubionych** albo **Graj**.
-3. W **Ustawienia → Pogoda** wpisz swoją miejscowość, żeby zobaczyć temperaturę i ikonę.
+3. W **Ustawienia → Pogoda** wpisz swoją miejscowość (albo współrzędne, albo użyj lokalizacji), żeby zobaczyć temperaturę i ikonę.
 4. W **Ustawienia → Wygląd** wybierz motyw.
 
 ## Struktura projektu
@@ -61,11 +63,26 @@ Potrzebujesz **Android Studio** (darmowe, https://developer.android.com/studio) 
 | `PlayerController.kt` | połączenie ekranu z odtwarzaczem, odczyt tytułu utworu |
 | `MainViewModel.kt` | ulubione, wyszukiwanie, pogoda, motyw, wyłącznik czasowy |
 | `RadioBrowserApi.kt`, `WeatherApi.kt` | katalog stacji (wyszukiwanie, logo) i pogoda |
-| `LogoStore.kt` | logo stacji zapisane w aplikacji |
+| `LogoStore.kt`, `LogoMatch.kt` | logo stacji zapisane w aplikacji; dopasowanie plików do stacji po nazwie |
+| `Alarm.kt`, `AlarmScheduler.kt`, `AlarmReceivers.kt`, `AlarmService.kt` | budzik: harmonogram, odbiorniki (start, restart telefonu), usługa grająca |
+| `GeoTools.kt` | współrzędne (wklejanie, walidacja), jednorazowa lokalizacja |
 | `UpdateApi.kt` | sprawdzanie najnowszego wydania na GitHubie (przycisk w O aplikacji) |
 | `Lang.kt` | wybór języka aplikacji (polski / angielski / systemowy) |
 | `ui/` | ekrany Compose: odtwarzacz, stacje, szukaj, ustawienia, motywy |
 | `res/values/`, `res/values-pl/` | teksty: angielskie (domyślne) i polskie |
+
+## Uprawnienia i prywatność
+
+| Uprawnienie | Do czego |
+|---|---|
+| INTERNET | strumienie radiowe, katalog stacji, pogoda, sprawdzanie aktualizacji |
+| FOREGROUND_SERVICE, POST_NOTIFICATIONS | odtwarzanie w tle i powiadomienie z przyciskami |
+| RECEIVE_BOOT_COMPLETED | ponowne ustawienie budzików po restarcie telefonu |
+| USE_FULL_SCREEN_INTENT | ekran budzika (zegar, „Drzemka”, „Stop”) zapala się nad ekranem blokady |
+| USE_EXACT_ALARM (Android 13+), SCHEDULE_EXACT_ALARM (Android 12) | budzik dzwoni o dokładnej godzinie; przyznawane automatycznie, bez pytania |
+| ACCESS_COARSE_LOCATION (przybliżona lokalizacja) | tylko po dotknięciu „Użyj mojej lokalizacji” w ustawieniach pogody; lokalizacja jest odczytywana jednorazowo, zapisujemy wyłącznie współrzędne do pogody na telefonie, nic nie jest wysyłane poza zapytaniem o pogodę do Open-Meteo |
+
+Aplikacja nie ma kont, reklam ani analityki.
 
 ## Licencje
 
