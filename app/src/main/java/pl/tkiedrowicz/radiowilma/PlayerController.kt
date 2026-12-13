@@ -6,6 +6,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import androidx.core.content.ContextCompat
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -13,7 +15,9 @@ import androidx.annotation.OptIn
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.extractor.metadata.icy.IcyHeaders
 import androidx.media3.extractor.metadata.icy.IcyInfo
+import androidx.media3.common.Tracks
 import androidx.media3.extractor.metadata.id3.TextInformationFrame
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -47,7 +51,89 @@ class PlayerController(private val context: Context) {
     private var metaKinds = ""
     private var directPlayer: androidx.media3.exoplayer.ExoPlayer? = null
 
+    private val handler = Handler(Looper.getMainLooper())
+    private var infoDone = false
+    private val estimateTask = Runnable { estimateBitrate() }
+
+    /** Starts counting for the bitrate estimate: used when the stream does not tell its bitrate. */
+    private fun startEstimate() {
+        infoDone = false
+        PlaybackService.loadedBytes = 0L
+        handler.removeCallbacks(estimateTask)
+        handler.postDelayed(estimateTask, 25_000)
+    }
+
+    /** Bytes received divided by the seconds of sound they carry (played + buffered), rounded to a usual stream rate. */
+    private fun estimateBitrate() {
+        if (infoDone) return
+        val p = directPlayer ?: return
+        val id = p.currentMediaItem?.mediaId ?: return
+        if (!p.isPlaying) {
+            if (p.playWhenReady) handler.postDelayed(estimateTask, 10_000)
+            return
+        }
+        val seconds = (p.currentPosition + p.totalBufferedDuration) / 1000.0
+        if (seconds < 15.0) {
+            handler.postDelayed(estimateTask, 10_000)
+            return
+        }
+        val raw = PlaybackService.loadedBytes * 8.0 / 1000.0 / seconds
+        val usual = intArrayOf(24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320)
+        val kbps = usual.minByOrNull { Math.abs(it - raw) } ?: return
+        if (raw < 16 || raw > 400) return
+        infoDone = true
+        onStreamInfo?.invoke(id, "", kbps)
+    }
+
+    /** Called with (station id, codec, bitrate in kbit/s) when the stream tells what it is; either may be empty / 0. */
+    var onStreamInfo: ((String, String, Int) -> Unit)? = null
+
+    private fun codecName(mime: String?): String = when {
+        mime == null -> ""
+        mime == "audio/mpeg" || mime == "audio/mpeg-L2" -> "MP3"
+        mime == "audio/mp4a-latm" || mime == "audio/aac" || mime.contains("aac") -> "AAC"
+        mime.contains("opus") -> "OPUS"
+        mime.contains("vorbis") || mime == "audio/ogg" -> "OGG"
+        mime.contains("flac") -> "FLAC"
+        else -> ""
+    }
+
+    /** Reads the codec and bitrate of the playing stream (the ICY header, else the audio format) and reports them. */
+    private fun reportStreamInfo(tracks: Tracks) {
+        val id = directPlayer?.currentMediaItem?.mediaId ?: return
+        var codec = ""
+        var kbps = 0
+        for (g in tracks.groups) {
+            if (g.type != C.TRACK_TYPE_AUDIO) continue
+            for (i in 0 until g.length) {
+                if (!g.isTrackSelected(i)) continue
+                val f = g.getTrackFormat(i)
+                if (codec.isEmpty()) codec = codecName(f.sampleMimeType)
+                f.metadata?.let { md ->
+                    for (k in 0 until md.length()) {
+                        val e = md[k]
+                        if (e is IcyHeaders && e.bitrate > 0 && kbps == 0) kbps = e.bitrate / 1000
+                    }
+                }
+                if (kbps == 0) {
+                    val b = if (f.averageBitrate > 0) f.averageBitrate else if (f.peakBitrate > 0) f.peakBitrate else f.bitrate
+                    if (b > 0) kbps = b / 1000
+                }
+            }
+        }
+        if (kbps > 0) infoDone = true
+        if (codec.isNotEmpty() || kbps > 0) onStreamInfo?.invoke(id, codec, kbps)
+    }
+
     private val directListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            startEstimate()
+        }
+
+        override fun onTracksChanged(tracks: Tracks) {
+            try { reportStreamInfo(tracks) } catch (_: Exception) {}
+        }
+
         override fun onMetadata(metadata: Metadata) {
             var artist = ""
             var title = ""
@@ -94,7 +180,7 @@ class PlayerController(private val context: Context) {
         override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) = refresh()
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = syncStation(mediaItem?.mediaId)
         override fun onPlayerError(error: PlaybackException) {
-            _state.update { it.copy(isPlaying = false, buffering = false, error = Lang.localized(context).getString(R.string.err_stream)) }
+            _state.update { it.copy(isPlaying = false, buffering = false, error = Lang.localized(context).getString(R.string.err_stream) + " (" + error.errorCodeName + ")") }
         }
     }
 
@@ -141,7 +227,7 @@ class PlayerController(private val context: Context) {
         val c = controller ?: return
         val md = c.mediaMetadata
         attachDirect()
-        val rawTitle = streamTitle.ifEmpty { md.title?.toString().orEmpty().trim() }
+        val rawTitle = cleanTitle(streamTitle.ifEmpty { md.title?.toString().orEmpty().trim() })
         var artist = ""
         var title = ""
         // ICY stream title usually looks like "Artist - Title"; until it arrives the title is only our IDLE_TITLE.
@@ -164,6 +250,15 @@ class PlayerController(private val context: Context) {
                 debug = "dane ze strumienia: " + metaCount + (if (metaKinds.isNotEmpty()) " (" + metaKinds.trim() + ")" else ""),
             )
         }
+    }
+
+    /** Some streams send the title escaped (\u0026 or &amp; instead of &): turn it back into plain text. */
+    private fun cleanTitle(t: String): String {
+        if (t.isEmpty() || (!t.contains("\\u") && !t.contains('&'))) return t
+        var r = Regex("\\\\u([0-9a-fA-F]{4})").replace(t) { it.groupValues[1].toInt(16).toChar().toString() }
+        r = r.replace("&amp;", "&").replace("&quot;", "\"").replace("&apos;", "'").replace("&#39;", "'")
+            .replace("&lt;", "<").replace("&gt;", ">")
+        return r
     }
 
     /** Shows a station as selected without starting it (the first press of play starts it). */
@@ -198,7 +293,15 @@ class PlayerController(private val context: Context) {
         val c = controller ?: return
         val current = c.currentMediaItem ?: return
         val idx = list.indexOfFirst { it.id == current.mediaId }
-        if (idx < 0) return
+        if (idx < 0) {
+            // The playing station left the list (replaced or cleared): it keeps playing, the neighbours are the new list.
+            val at = c.currentMediaItemIndex
+            if (at + 1 < c.mediaItemCount) c.removeMediaItems(at + 1, c.mediaItemCount)
+            if (at > 0) c.removeMediaItems(0, at)
+            c.addMediaItems(list.map { mediaItem(it) })
+            stations = list
+            return
+        }
         val ci = c.currentMediaItemIndex
         if (ci + 1 < c.mediaItemCount) c.removeMediaItems(ci + 1, c.mediaItemCount)
         if (ci > 0) c.removeMediaItems(0, ci)

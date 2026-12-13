@@ -8,6 +8,8 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import org.json.JSONObject
+import java.text.Normalizer
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
@@ -62,21 +64,35 @@ object RadioBrowserApi {
             throw last ?: IOException("Brak połączenia z katalogiem stacji")
         }
 
-    /** Logo address of a station from the catalogue (by station UUID), or null when there is none. */
-    suspend fun faviconUrl(uuid: String): String? = withContext(Dispatchers.IO) {
+    /** What the catalogue knows about a station (used to fill the logo and the details of stations added by hand or from a file). */
+    data class CatalogInfo(
+        val name: String,
+        val favicon: String,
+        val bitrate: Int,
+        val codec: String,
+        val country: String,
+        val tags: String,
+    )
+
+    private fun toInfo(o: JSONObject) = CatalogInfo(
+        name = o.optString("name").trim(),
+        favicon = o.optString("favicon").trim().let { if (it.startsWith("http")) it else "" },
+        bitrate = o.optInt("bitrate"),
+        codec = o.optString("codec").trim(),
+        country = o.optString("countrycode").trim(),
+        tags = o.optString("tags").trim(),
+    )
+
+    /** GET on one of the mirrors (the next one is tried when a server does not answer); null when none answered. */
+    private suspend fun getArray(path: String, params: List<Pair<String, String>>): JSONArray? = withContext(Dispatchers.IO) {
         for (base in servers) {
             try {
-                val url = base.toHttpUrl().newBuilder()
-                    .addPathSegments("json/stations/byuuid")
-                    .addQueryParameter("uuids", uuid)
-                    .build()
-                val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
+                val b = base.toHttpUrl().newBuilder().addPathSegments(path)
+                params.forEach { b.addQueryParameter(it.first, it.second) }
+                val request = Request.Builder().url(b.build()).header("User-Agent", USER_AGENT).build()
                 client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) throw IOException("HTTP " + response.code)
-                    val arr = JSONArray(response.body?.string() ?: "[]")
-                    if (arr.length() == 0) return@withContext null
-                    val f = arr.getJSONObject(0).optString("favicon").trim()
-                    return@withContext if (f.startsWith("http")) f else null
+                    return@withContext JSONArray(response.body?.string() ?: "[]")
                 }
             } catch (e: Exception) {
                 // try the next mirror
@@ -85,47 +101,66 @@ object RadioBrowserApi {
         null
     }
 
-    /** Logo address of a station found by its stream address (the catalogue keeps both the entered and the resolved one). */
-    suspend fun faviconByUrl(streamUrl: String): String? = withContext(Dispatchers.IO) {
+    /** Catalogue record by station UUID. */
+    suspend fun infoByUuid(uuid: String): CatalogInfo? {
+        val arr = getArray("json/stations/byuuid", listOf("uuids" to uuid)) ?: return null
+        return if (arr.length() == 0) null else toInfo(arr.getJSONObject(0))
+    }
+
+    /** Catalogue record of the station with the same stream address (the entered or the resolved one). */
+    suspend fun infoByUrl(streamUrl: String): CatalogInfo? {
         val key = StationCsv.urlKey(streamUrl)
-        for (base in servers) {
-            try {
-                val url = base.toHttpUrl().newBuilder()
-                    .addPathSegments("json/stations/byurl")
-                    .addQueryParameter("url", streamUrl)
-                    .build()
-                val request = Request.Builder().url(url).header("User-Agent", USER_AGENT).build()
-                client.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) throw IOException("HTTP " + response.code)
-                    val arr = JSONArray(response.body?.string() ?: "[]")
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
-                        val f = o.optString("favicon").trim()
-                        if (f.startsWith("http") && (StationCsv.urlKey(o.optString("url")) == key || StationCsv.urlKey(o.optString("url_resolved")) == key)) return@withContext f
-                    }
-                    return@withContext null
-                }
-            } catch (e: Exception) {
-                // try the next mirror
-            }
+        val arr = getArray("json/stations/byurl", listOf("url" to streamUrl)) ?: return null
+        val hits = (0 until arr.length()).map { arr.getJSONObject(it) }.filter {
+            StationCsv.urlKey(it.optString("url")) == key || StationCsv.urlKey(it.optString("url_resolved")) == key
         }
-        null
+        val best = hits.firstOrNull { it.optString("favicon").startsWith("http") } ?: hits.firstOrNull()
+        return best?.let { toInfo(it) }
+    }
+
+    private val STOP = setOf("radio", "fm", "pl", "online", "stream", "live", "stacja", "internetowe", "www")
+
+    /** Name reduced to its meaningful words (lower case, no accents, no "radio" / "fm"). */
+    private fun coreWords(name: String): Set<String> {
+        val plain = Normalizer.normalize(name.lowercase().replace('ł', 'l'), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+        val all = plain.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+        val core = all.filter { it !in STOP }
+        return (if (core.isEmpty()) all else core).toSet()
+    }
+
+    private fun nameScore(a: Set<String>, b: Set<String>): Double {
+        if (a.isEmpty() || b.isEmpty()) return 0.0
+        if (a == b) return 1.0
+        return a.intersect(b).size.toDouble() / a.union(b).size
     }
 
     /**
-     * Logo address found by the station name: the most listened station with a logo whose name is the same
-     * (letters and digits only). Polish stations first. Only an equal name counts, a similar one may be another city.
+     * Catalogue record found by the station name: the best match (same meaningful words, or most of them), Polish
+     * stations first. Broken streams are included, they still have a logo. The logo comes from the best match that has one.
+     * Returns the record with its score (1.0 = same name).
      */
-    suspend fun faviconByName(name: String): String? {
-        val key = StationCsv.nameKey(name)
-        if (key.length < 3) return null
+    suspend fun infoByName(name: String): Pair<CatalogInfo, Double>? {
+        val want = coreWords(name)
+        if (want.isEmpty() || want.all { it.length < 2 }) return null
+        val query = name.trim()
+        val found = ArrayList<CatalogInfo>()
         for (country in listOf("PL", null)) {
-            val list = try { search(name, country, null, 0) } catch (e: Exception) { emptyList() }
-            val withLogo = list.filter { it.favicon.isNotBlank() }
-            val exact = withLogo.firstOrNull { StationCsv.nameKey(it.name) == key }
-            if (exact != null) return exact.favicon
+            val params = ArrayList<Pair<String, String>>()
+            params += "name" to query
+            params += "limit" to "80"
+            params += "order" to "clickcount"
+            params += "reverse" to "true"
+            if (country != null) params += "countrycode" to country
+            val arr = getArray("json/stations/search", params) ?: continue
+            for (k in 0 until arr.length()) found += toInfo(arr.getJSONObject(k))
+            if (found.any { nameScore(want, coreWords(it.name)) >= 1.0 }) break
         }
-        return null
+        val scored = found.map { it to nameScore(want, coreWords(it.name)) }.filter { it.second >= 0.6 }
+        if (scored.isEmpty()) return null
+        val top = scored.maxOf { it.second }
+        val best = scored.first { it.second == top }
+        val withLogo = scored.firstOrNull { it.second == top && it.first.favicon.isNotBlank() }
+        return (withLogo?.first ?: best.first) to top
     }
 
     /** Downloads a small image (max 2 MB); http addresses are retried over https when they fail. */

@@ -103,7 +103,7 @@
     <string name="stations_sub">Twoje ulubione · %1$d</string>
     <string name="btn_add_url">Dodaj stację z adresu URL</string>
     <string name="hint_tap_circle">Dotknij kółka przy stacji, aby ustawić jej logo.</string>
-    <string name="btn_fetch_missing">Pobierz brakujące logo z internetu</string>
+    <string name="btn_fetch_missing">Pobierz brakujące logo i dane z internetu</string>
     <string name="fetching_logos">Pobieram logo…</string>
     <string name="logos_all">Wszystkie stacje mają już logo.</string>
     <string name="logos_found">Pobrano logo: %1$d z %2$d.</string>

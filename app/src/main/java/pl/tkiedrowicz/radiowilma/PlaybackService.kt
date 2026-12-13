@@ -7,8 +7,13 @@ import android.os.Bundle
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.CommandButton
@@ -37,6 +42,14 @@ class PlaybackService : MediaSessionService() {
             .setAllowCrossProtocolRedirects(true)
             .setConnectTimeoutMs(10_000)
             .setReadTimeoutMs(15_000)
+            .setTransferListener(object : TransferListener {
+                override fun onTransferInitializing(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
+                override fun onTransferStart(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
+                override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
+                    if (isNetwork) loadedBytes += bytesTransferred
+                }
+                override fun onTransferEnd(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean) {}
+            })
         val player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
             .setAudioAttributes(
@@ -55,7 +68,7 @@ class PlaybackService : MediaSessionService() {
             .setIconResId(R.drawable.ic_close)
             .setSessionCommand(closeCommand)
             .build()
-        mediaSession = MediaSession.Builder(this, player)
+        mediaSession = MediaSession.Builder(this, RecoveringPlayer(player))
             .setCallback(SessionCallback(closeButton))
             .setCustomLayout(ImmutableList.of(closeButton))
             .build()
@@ -83,6 +96,25 @@ class PlaybackService : MediaSessionService() {
         }
         mediaSession = null
         super.onDestroy()
+    }
+
+    /**
+     * After a stream error ExoPlayer stays idle: play and next / previous (notification, lock screen) would then do
+     * nothing or only change the title. This wrapper prepares the player again first, so a dead station never blocks the radio.
+     */
+    private class RecoveringPlayer(p: Player) : ForwardingPlayer(p) {
+        private fun wake() {
+            if (playbackState == Player.STATE_IDLE && mediaItemCount > 0) {
+                prepare()
+                playWhenReady = true
+            }
+        }
+        override fun play() { wake(); super.play() }
+        override fun seekToNext() { super.seekToNext(); wake() }
+        override fun seekToPrevious() { super.seekToPrevious(); wake() }
+        override fun seekToNextMediaItem() { super.seekToNextMediaItem(); wake() }
+        override fun seekToPreviousMediaItem() { super.seekToPreviousMediaItem(); wake() }
+        override fun seekToDefaultPosition(mediaItemIndex: Int) { super.seekToDefaultPosition(mediaItemIndex); wake() }
     }
 
     private inner class SessionCallback(private val closeButton: CommandButton) : MediaSession.Callback {
@@ -116,6 +148,10 @@ class PlaybackService : MediaSessionService() {
         /** The service player, shared with the UI in the same process so that stream metadata can be read directly. */
         @Volatile
         var sharedPlayer: ExoPlayer? = null
+
+        /** Bytes received from the network since the app last reset it: used to estimate the bitrate of a stream that does not tell it. */
+        @Volatile
+        var loadedBytes: Long = 0L
 
         const val ACTION_CLOSE = "pl.tkiedrowicz.radiowilma.CLOSE"
     }

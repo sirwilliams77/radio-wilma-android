@@ -1,0 +1,1 @@
+Version 1.5.1: playback recovers after a stream error, bitrate and codec filled in from the stream and the catalogue, better logo search, correct characters in song titles.

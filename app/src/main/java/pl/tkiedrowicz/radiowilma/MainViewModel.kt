@@ -19,7 +19,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 data class SearchUi(
@@ -96,6 +100,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // The last played station is shown (not started) after the app is opened.
         player.onStationChanged = { prefs.lastStationId = it.id }
+        // A station added by hand or loaded from a file has no codec / bitrate: they are learned from the stream.
+        player.onStreamInfo = { id, codec, kbps ->
+            val list = _favorites.value
+            val st = list.firstOrNull { it.id == id }
+            if (st != null && ((st.codec.isBlank() && codec.isNotEmpty()) || (st.bitrate <= 0 && kbps > 0))) {
+                val fixed = st.copy(
+                    codec = if (st.codec.isBlank()) codec else st.codec,
+                    bitrate = if (st.bitrate <= 0) kbps else st.bitrate,
+                )
+                val updated = list.map { if (it.id == id) fixed else it }
+                _favorites.value = updated
+                prefs.saveFavorites(updated)
+            }
+        }
         loadLogos()
         AlarmScheduler.rescheduleAll(app)
         val last = prefs.lastStationId
@@ -351,21 +369,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Downloads the catalogue logo of one station. Returns true when a logo was stored. */
-    /** Logo address and whether it was found only by the station name (the less certain way). */
-    private suspend fun logoAddress(s: Station): Pair<String, Boolean>? {
-        if (s.favicon.isNotBlank()) return s.favicon to false
-        // Stations from the catalogue have a UUID; the ones loaded from a file or added by hand are looked up
-        // by their stream address, then by name.
-        if (s.id.startsWith("url:")) {
-            RadioBrowserApi.faviconByUrl(s.url)?.let { return it to false }
-            return RadioBrowserApi.faviconByName(s.name)?.let { it to true }
+    /**
+     * The catalogue record of a station and whether it was found only by the name (the less certain way).
+     * Stations from the catalogue have a UUID; the ones loaded from a file or added by hand are looked up
+     * by their stream address, then by name.
+     */
+    private suspend fun catalogInfo(s: Station): Pair<RadioBrowserApi.CatalogInfo, Boolean>? {
+        if (!s.id.startsWith("url:")) return RadioBrowserApi.infoByUuid(s.id)?.let { it to false }
+        RadioBrowserApi.infoByUrl(s.url)?.let { return it to false }
+        return RadioBrowserApi.infoByName(s.name)?.let { it.first to true }
+    }
+
+    /** Fills the empty details (bitrate, codec, country, genre) of favourites from catalogue records. */
+    private fun fillDetails(infos: Map<String, RadioBrowserApi.CatalogInfo>) {
+        if (infos.isEmpty()) return
+        var changed = false
+        val updated = _favorites.value.map { st ->
+            val i = infos[st.id] ?: return@map st
+            val n = st.copy(
+                bitrate = if (st.bitrate <= 0 && i.bitrate > 0) i.bitrate else st.bitrate,
+                codec = if (st.codec.isBlank()) i.codec else st.codec,
+                country = if (st.country.isBlank()) i.country else st.country,
+                tags = if (st.tags.isBlank()) i.tags else st.tags,
+            )
+            if (n != st) changed = true
+            n
         }
-        return RadioBrowserApi.faviconUrl(s.id)?.let { it to false }
+        if (changed) {
+            _favorites.value = updated
+            prefs.saveFavorites(updated)
+        }
     }
 
     private suspend fun fetchLogoNow(s: Station, address: String? = null): Boolean {
-        val addr = address ?: logoAddress(s)?.first ?: return false
+        val addr = address ?: s.favicon.ifBlank { catalogInfo(s)?.first?.favicon.orEmpty() }
+        if (addr.isBlank()) return false
         val bytes = RadioBrowserApi.downloadImage(addr) ?: return false
         return logoStore.saveBytes(s.id, bytes, logoMode())
     }
@@ -373,7 +411,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /** Button in the logo dialog: [onDone] gets true on success. */
     fun fetchLogo(s: Station, onDone: (Boolean) -> Unit) {
         viewModelScope.launch {
-            val ok = fetchLogoNow(s)
+            val info = if (s.favicon.isBlank()) catalogInfo(s)?.first else null
+            if (info != null) fillDetails(mapOf(s.id to info))
+            val ok = fetchLogoNow(s, info?.favicon)
             if (ok) {
                 withContext(Dispatchers.IO) { _logos.value = readLogos() }
                 player.syncPlaylist(_favorites.value)
@@ -382,24 +422,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Fetches logos for all favourites without a logo; [onDone] gets (found, tried). */
+    /**
+     * Looks every favourite without a logo (or without bitrate or codec) up in the catalogue: logos are downloaded and
+     * the empty details are filled. [onDone] gets (logos found, stations that had no logo).
+     */
     fun fetchMissingLogos(onDone: (Int, Int) -> Unit) {
         viewModelScope.launch {
-            val todo = _favorites.value.filter { !logoStore.has(it.id) }
+            val todo = _favorites.value.filter { !logoStore.has(it.id) || it.bitrate <= 0 || it.codec.isBlank() }
+            val gate = Semaphore(4)
+            val results: List<Pair<Station, Pair<RadioBrowserApi.CatalogInfo, Boolean>?>> = coroutineScope {
+                todo.map { st ->
+                    async(Dispatchers.IO) { st to gate.withPermit { catalogInfo(st) } }
+                }.awaitAll()
+            }
+            fillDetails(results.mapNotNull { (st, r) -> r?.let { st.id to it.first } }.toMap())
+            // The same logo found by name for several stations is a catalogue mix-up: better none than a wrong one.
+            val byNameCount = results.mapNotNull { (_, r) -> r?.takeIf { it.second }?.first?.favicon?.ifBlank { null } }
+                .groupingBy { it }.eachCount()
             var found = 0
-            val addresses = todo.map { it to logoAddress(it) }
-            val counts = addresses.mapNotNull { it.second?.first }.groupingBy { it }.eachCount()
-            for ((st, addr) in addresses) {
-                if (addr == null) continue
-                // The same logo found by name for several stations is a catalogue mix-up: better none than a wrong one.
-                if (addr.second && (counts[addr.first] ?: 0) > 1) continue
-                if (fetchLogoNow(st, addr.first)) found++
+            var tried = 0
+            for ((st, r) in results) {
+                if (logoStore.has(st.id)) continue
+                tried++
+                val addr = r?.first?.favicon.orEmpty()
+                if (addr.isBlank()) continue
+                if (r!!.second && (byNameCount[addr] ?: 0) > 1) continue
+                if (fetchLogoNow(st, addr)) found++
             }
             if (found > 0) {
                 withContext(Dispatchers.IO) { _logos.value = readLogos() }
                 player.syncPlaylist(_favorites.value)
             }
-            onDone(found, todo.size)
+            onDone(found, tried)
         }
     }
 
