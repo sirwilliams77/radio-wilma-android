@@ -40,6 +40,8 @@ fun CsvMenuDialog(
     onSave: () -> Unit,
     onShare: () -> Unit,
     onImport: () -> Unit,
+    onScan: () -> Unit,
+    onPasteLink: () -> Unit,
     onRestore: () -> Unit,
     onClear: (() -> Unit)?,
     onDismiss: () -> Unit,
@@ -55,7 +57,9 @@ fun CsvMenuDialog(
             Text(stringResource(R.string.csv_hint), color = p.label, fontSize = 12.sp)
             ActionButton(stringResource(R.string.csv_save), onSave, modifier = Modifier.fillMaxWidth())
             ActionButton(stringResource(R.string.csv_share), onShare, modifier = Modifier.fillMaxWidth())
-            ActionButton(stringResource(R.string.csv_import), onImport, filled = true, modifier = Modifier.fillMaxWidth())
+            ActionButton(stringResource(R.string.csv_import), onImport, modifier = Modifier.fillMaxWidth())
+            ActionButton(stringResource(R.string.csv_scan), onScan, filled = true, modifier = Modifier.fillMaxWidth())
+            ActionButton(stringResource(R.string.csv_paste), onPasteLink, modifier = Modifier.fillMaxWidth())
             if (backupCount > 0) {
                 ActionButton(stringResource(R.string.csv_restore, backupCount), onRestore, modifier = Modifier.fillMaxWidth())
             }

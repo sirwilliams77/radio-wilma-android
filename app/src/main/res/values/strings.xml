@@ -68,6 +68,7 @@
     <string name="about_version">Version %1$s</string>
     <string name="about_author">Author and owner of the project: Sir Williams, © 2026. The program is free software licensed under the GNU GPL v3 (the full text is in the LICENSE file in the source code). The software is provided without warranty.</string>
     <string name="about_ai">The code, documentation and mock-up were created with the help of an AI assistant (Claude, Anthropic); the whole was designed, tested and is released by the author.</string>
+    <string name="about_thanks">Thanks to MARIO for testing the successive versions and for the valuable feedback.</string>
     <string name="about_ext_label">EXTERNAL COMPONENTS</string>
     <string name="about_ext_stations">Station catalogue: radio-browser.info (community data, no guarantee; station logos and names belong to the broadcasters)</string>
     <string name="about_ext_weather">Weather data: Open-Meteo.com, CC BY 4.0</string>
@@ -221,4 +222,15 @@
     <string name="csv_clear_note">The list will be empty. A copy is saved first, you can restore it from the station list file window.</string>
     <string name="csv_clear_do">Yes, clear the list</string>
     <string name="csv_cleared">The list is empty.</string>
+    <string name="csv_scan">Scan QR code</string>
+    <string name="csv_paste">Paste link</string>
+    <string name="csv_scan_fail">Could not scan the code. Paste the link instead.</string>
+    <string name="link_paste_title">LINK WITH A LIST</string>
+    <string name="link_paste_hint">Paste the link from tkiedrowicz.pl/listalista</string>
+    <string name="link_paste_ok">Load</string>
+    <string name="link_bad">This is not a link with a station list.</string>
+    <string name="label_vinyl">VINYL AND EQUALISER</string>
+    <string name="vinyl_show">Show</string>
+    <string name="vinyl_hide">Hide</string>
+    <string name="vinyl_note">When hidden, the station and Now playing tiles on the main screen use the free space.</string>
 </resources>

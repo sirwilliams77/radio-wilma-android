@@ -91,6 +91,8 @@ private class FitLine(
     val weight: FontWeight? = null,
     val maxLines: Int = 1,
     val letterSpacing: Float = 0f,
+    /** 1 = the size depends only on the height; below 1 = the line may also shrink (down to this share) to fit the width. */
+    val minWidthScale: Float = 1f,
 )
 
 /**
@@ -104,9 +106,25 @@ private fun FitColumn(lines: List<FitLine>, modifier: Modifier = Modifier) {
     val base = LocalTextStyle.current
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
         val visible = lines.filter { it.text.isNotEmpty() }
+        val availW = constraints.maxWidth
+        // A line that may shrink to the width does so first, so that a long name stays on one line if it can.
+        val ws = visible.map { l ->
+            if (l.minWidthScale >= 1f || availW <= 0) {
+                1f
+            } else {
+                val w = measurer.measure(
+                    text = l.text,
+                    style = base.merge(TextStyle(fontSize = l.size.sp, fontWeight = l.weight, letterSpacing = l.letterSpacing.sp)),
+                    softWrap = false,
+                    maxLines = 1,
+                    constraints = Constraints(maxWidth = Constraints.Infinity),
+                ).size.width
+                if (w > availW && w > 0) maxOf(l.minWidthScale, availW.toFloat() / w) else 1f
+            }
+        }
         var need = 0
-        for (l in visible) {
-            val style = base.merge(TextStyle(fontSize = l.size.sp, fontWeight = l.weight, letterSpacing = l.letterSpacing.sp))
+        for ((i, l) in visible.withIndex()) {
+            val style = base.merge(TextStyle(fontSize = (l.size * ws[i]).sp, fontWeight = l.weight, letterSpacing = (l.letterSpacing * ws[i]).sp))
             need += measurer.measure(
                 text = l.text,
                 style = style,
@@ -118,13 +136,13 @@ private fun FitColumn(lines: List<FitLine>, modifier: Modifier = Modifier) {
         val avail = constraints.maxHeight
         val k = if (need > avail && need > 0) maxOf(0.55f, avail * 0.92f / need) else 1f
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            for (l in visible) {
+            for ((i, l) in visible.withIndex()) {
                 Text(
                     text = l.text,
                     color = l.color,
-                    fontSize = (l.size * k).sp,
+                    fontSize = (l.size * ws[i] * k).sp,
                     fontWeight = l.weight,
-                    letterSpacing = (l.letterSpacing * k).sp,
+                    letterSpacing = (l.letterSpacing * ws[i] * k).sp,
                     maxLines = l.maxLines,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -141,6 +159,7 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
     val favorites by vm.favorites.collectAsState()
     val weather by vm.weather.collectAsState()
     val logos by vm.logos.collectAsState()
+    val showVinyl by vm.showVinyl.collectAsState()
     val station = state.station
 
     var showPicker by remember { mutableStateOf(false) }
@@ -223,62 +242,77 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
 
     val weatherRow: @Composable (Modifier) -> Unit = { m ->
         Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val info = weather.info
+            // The icon tile is only as wide as the icon needs, the rest of the row is for the name of the place.
+            val iconSize = if (landscape) 40.dp else 64.dp
             Tile(Modifier.weight(1f).fillMaxSize()) {
-                val info = weather.info
                 FitColumn(
                     listOf(
                         FitLine(if (info != null) info.temperature.toString() + "°" else "--°", p.clock, if (landscape) 26f else 32f, FontWeight.Bold),
-                        FitLine(info?.city ?: stringResource(R.string.weather_set), TextCity, 14f),
+                        FitLine(info?.city ?: stringResource(R.string.weather_set), TextCity, 14f, maxLines = 2, minWidthScale = 0.75f),
                     ),
                     Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
                 )
             }
-            Tile(Modifier.weight(1f).fillMaxSize()) {
-                val info = weather.info
-                if (info != null) {
-                    WeatherIcon(info.code, info.isDay, Modifier.align(Alignment.Center).size(if (landscape) 40.dp else 64.dp))
+            if (info != null) {
+                Tile(Modifier.width(iconSize + 20.dp).fillMaxSize()) {
+                    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val side = maxOf(24.dp, minOf(iconSize, maxHeight - 10.dp))
+                        WeatherIcon(info.code, info.isDay, Modifier.size(side))
+                    }
                 }
             }
         }
     }
 
     val stationRow: @Composable (Modifier) -> Unit = { m ->
-        Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Tile(Modifier.width(if (landscape) 80.dp else 96.dp).fillMaxSize()) {
-                val logo = station?.let { logos[it.id] }
-                if (logo != null) {
-                    Image(
-                        bitmap = logo,
-                        contentDescription = station?.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.align(Alignment.Center).size(if (landscape) 56.dp else 66.dp).clip(RoundedCornerShape(8.dp)),
-                    )
-                } else Box(
-                    Modifier
-                        .align(Alignment.Center)
-                        .size(width = if (landscape) 56.dp else 72.dp, height = if (landscape) 46.dp else 60.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(p.accent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = station?.initials ?: "FM",
-                        color = Color.Black,
-                        fontSize = if (landscape) 18.sp else 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic,
+        BoxWithConstraints(m) {
+            val h = maxHeight
+            val big = !showVinyl
+            val normalTile = if (landscape) 80.dp else 96.dp
+            // With the vinyl hidden the logo tile grows with the height of the row (within limits).
+            val logoTile = if (big) maxOf(normalTile, minOf(h, 132.dp)) else normalTile
+            val logoSide = if (big) maxOf(44.dp, minOf(logoTile - 16.dp, h - 20.dp)) else if (landscape) 56.dp else 66.dp
+            val boxH = if (big) maxOf(36.dp, minOf(h - 20.dp, (logoTile - 14.dp) / 1.2f)) else if (landscape) 46.dp else 60.dp
+            val boxW = if (big) boxH * 1.2f else if (landscape) 56.dp else 72.dp
+            val nameSize = if (big) (if (landscape) 28f else 34f) else if (landscape) 21f else 26f
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Tile(Modifier.width(logoTile).fillMaxSize()) {
+                    val logo = station?.let { logos[it.id] }
+                    if (logo != null) {
+                        Image(
+                            bitmap = logo,
+                            contentDescription = station?.name,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.align(Alignment.Center).size(logoSide).clip(RoundedCornerShape(8.dp)),
+                        )
+                    } else Box(
+                        Modifier
+                            .align(Alignment.Center)
+                            .size(width = boxW, height = boxH)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(p.accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = station?.initials ?: "FM",
+                            color = Color.Black,
+                            fontSize = if (big) (boxH.value * 0.37f).sp else if (landscape) 18.sp else 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontStyle = FontStyle.Italic,
+                        )
+                    }
+                }
+                Tile(Modifier.weight(1f).fillMaxSize()) {
+                    FitColumn(
+                        listOf(
+                            FitLine(stringResource(R.string.label_station), p.label, 11f, letterSpacing = 3f),
+                            FitLine(station?.name ?: stringResource(R.string.station_choose), p.station, nameSize, FontWeight.Bold, maxLines = if (big) 2 else 1, minWidthScale = if (big) 0.7f else 1f),
+                            FitLine(station?.meta ?: "", p.label, if (big) 15f else 13f),
+                        ),
+                        Modifier.fillMaxSize().clickable(role = Role.Button) { showPicker = true }.padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
-            }
-            Tile(Modifier.weight(1f).fillMaxSize()) {
-                FitColumn(
-                    listOf(
-                        FitLine(stringResource(R.string.label_station), p.label, 11f, letterSpacing = 3f),
-                        FitLine(station?.name ?: stringResource(R.string.station_choose), p.station, if (landscape) 21f else 26f, FontWeight.Bold),
-                        FitLine(station?.meta ?: "", p.label, 13f),
-                    ),
-                    Modifier.fillMaxSize().clickable(role = Role.Button) { showPicker = true }.padding(horizontal = 8.dp, vertical = 4.dp),
-                )
             }
         }
     }
@@ -294,10 +328,7 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
                         add(FitLine(state.artist, p.artist, if (landscape) 18f else 22f, FontWeight.Bold))
                         add(FitLine(state.title, p.title, if (landscape) 16f else 20f, FontWeight.Medium, maxLines = if (landscape) 1 else 2))
                     }
-                    else -> {
-                        add(FitLine(noTrackText, p.label, 15f, maxLines = 2))
-                        if (station != null && state.isPlaying) add(FitLine(state.debug, p.label.copy(alpha = 0.6f), 10f))
-                    }
+                    else -> add(FitLine(noTrackText, p.label, 15f, maxLines = 2))
                 }
             }
             FitColumn(lines, Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 4.dp))
@@ -376,13 +407,13 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
             topBar()
             Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    clockTile(Modifier.fillMaxWidth().weight(1.2f))
-                    weatherRow(Modifier.fillMaxWidth().weight(0.8f))
-                    stationRow(Modifier.fillMaxWidth().weight(1f))
+                    clockTile(Modifier.fillMaxWidth().weight(if (showVinyl) 1.2f else 1.0f))
+                    weatherRow(Modifier.fillMaxWidth().weight(if (showVinyl) 0.8f else 0.7f))
+                    stationRow(Modifier.fillMaxWidth().weight(if (showVinyl) 1f else 1.5f))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    nowPlayingTile(Modifier.fillMaxWidth().weight(1f))
-                    vinylRow(Modifier.fillMaxWidth().weight(1f))
+                    nowPlayingTile(Modifier.fillMaxWidth().weight(if (showVinyl) 1f else 2f))
+                    if (showVinyl) vinylRow(Modifier.fillMaxWidth().weight(1f))
                     controlsRow()
                     infoStrip()
                 }
@@ -400,15 +431,15 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
             if (tall) {
                 clockTile(Modifier.fillMaxWidth().weight(1.15f))
                 weatherRow(Modifier.fillMaxWidth().weight(0.75f))
-                stationRow(Modifier.fillMaxWidth().weight(1.0f))
-                nowPlayingTile(Modifier.fillMaxWidth().weight(1.0f))
-                vinylRow(Modifier.fillMaxWidth().weight(0.9f))
+                stationRow(Modifier.fillMaxWidth().weight(if (showVinyl) 1.0f else 1.55f))
+                nowPlayingTile(Modifier.fillMaxWidth().weight(if (showVinyl) 1.0f else 1.35f))
+                if (showVinyl) vinylRow(Modifier.fillMaxWidth().weight(0.9f))
             } else {
                 clockTile(Modifier.fillMaxWidth().weight(1.35f))
                 weatherRow(Modifier.fillMaxWidth().weight(0.75f))
-                stationRow(Modifier.fillMaxWidth().weight(0.95f))
-                nowPlayingTile(Modifier.fillMaxWidth().weight(0.85f))
-                vinylRow(Modifier.fillMaxWidth().weight(1f))
+                stationRow(Modifier.fillMaxWidth().weight(if (showVinyl) 0.95f else 1.5f))
+                nowPlayingTile(Modifier.fillMaxWidth().weight(if (showVinyl) 0.85f else 1.2f))
+                if (showVinyl) vinylRow(Modifier.fillMaxWidth().weight(1f))
             }
             controlsRow()
             infoStrip()

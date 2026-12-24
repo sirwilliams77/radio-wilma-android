@@ -89,6 +89,16 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
     val ctx = LocalContext.current
 
     var csvMenu by remember { mutableStateOf(false) }
+    var pasteOpen by remember { mutableStateOf(false) }
+    if (pasteOpen) {
+        PasteLinkDialog(
+            onLoad = { text ->
+                pasteOpen = false
+                vm.importFromLink(android.net.Uri.parse(text.trim()), strict = true)
+            },
+            onDismiss = { pasteOpen = false },
+        )
+    }
     var clearAsk by remember { mutableStateOf(false) }
     if (clearAsk) {
         ClearListDialog(
@@ -136,6 +146,22 @@ fun StationsScreen(vm: MainViewModel, onSearch: () -> Unit, onPlayed: () -> Unit
             onImport = {
                 csvMenu = false
                 csvOpener.launch(arrayOf("*/*"))
+            },
+            onScan = {
+                csvMenu = false
+                val options = com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions.Builder()
+                    .setBarcodeFormats(com.google.mlkit.vision.barcode.common.Barcode.FORMAT_QR_CODE)
+                    .build()
+                com.google.mlkit.vision.codescanner.GmsBarcodeScanning.getClient(ctx, options).startScan()
+                    .addOnSuccessListener { code ->
+                        val text = code.rawValue
+                        if (text != null) vm.importFromLink(android.net.Uri.parse(text.trim()), strict = true)
+                    }
+                    .addOnFailureListener { info = ctx.getString(R.string.csv_scan_fail) }
+            },
+            onPasteLink = {
+                csvMenu = false
+                pasteOpen = true
             },
             onRestore = {
                 csvMenu = false
@@ -450,6 +476,41 @@ private fun AddStationDialog(onAdd: (String, String) -> Unit, onDismiss: () -> U
                 colors = fieldColors,
             )
             ActionButton(stringResource(R.string.add_fav), { if (valid) onAdd(name.trim(), address) }, filled = true, modifier = Modifier.fillMaxWidth(), enabled = valid)
+            ActionButton(stringResource(R.string.btn_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** A text field for a link copied from the web page (a fallback for the QR scanner). */
+@Composable
+private fun PasteLinkDialog(onLoad: (String) -> Unit, onDismiss: () -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(18.dp)
+    var text by rememberSaveable { mutableStateOf("") }
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedTextColor = TextPrimary,
+        unfocusedTextColor = TextPrimary,
+        cursorColor = p.accent,
+        focusedBorderColor = p.accent,
+        unfocusedBorderColor = p.frame,
+    )
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier.fillMaxWidth().clip(shape).background(Background).border(1.5.dp, p.frame, shape).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(stringResource(R.string.link_paste_title), color = p.accent, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text(stringResource(R.string.link_paste_hint), color = p.label, fontSize = 12.sp)
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth(),
+                maxLines = 4,
+                shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                colors = fieldColors,
+            )
+            ActionButton(stringResource(R.string.link_paste_ok), { if (text.isNotBlank()) onLoad(text) }, filled = true, modifier = Modifier.fillMaxWidth(), enabled = text.isNotBlank())
             ActionButton(stringResource(R.string.btn_cancel), onDismiss, modifier = Modifier.fillMaxWidth())
         }
     }

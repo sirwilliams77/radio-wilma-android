@@ -95,6 +95,11 @@ class Prefs(context: Context) {
         get() = sp.getString("theme", "Niebieski") ?: "Niebieski"
         set(value) = sp.edit().putString("theme", value).apply()
 
+    /** Show the vinyl and the equaliser tile on the main screen (off = a bigger station and "now playing"). */
+    var showVinyl: Boolean
+        get() = sp.getBoolean("show_vinyl", true)
+        set(value) = sp.edit().putBoolean("show_vinyl", value).apply()
+
     /** App language: "pl" (default), "en", or "" = follow the system language. */
     var language: String
         get() = sp.getString("language", "pl") ?: "pl"

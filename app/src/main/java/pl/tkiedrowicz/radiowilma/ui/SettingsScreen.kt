@@ -172,6 +172,16 @@ private fun LookContent(vm: MainViewModel) {
             stringResource(R.string.theme_note),
             color = p.label, fontSize = 12.sp,
         )
+        val showVinyl by vm.showVinyl.collectAsState()
+        Text(stringResource(R.string.label_vinyl), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip(stringResource(R.string.vinyl_show), showVinyl, { vm.setShowVinyl(true) })
+            Chip(stringResource(R.string.vinyl_hide), !showVinyl, { vm.setShowVinyl(false) })
+        }
+        Text(
+            stringResource(R.string.vinyl_note),
+            color = p.label, fontSize = 12.sp,
+        )
     }
 }
 
@@ -363,6 +373,10 @@ private fun AboutContent(vm: MainViewModel) {
         )
         Text(
             stringResource(R.string.about_ai),
+            color = TextPrimary, fontSize = 14.sp,
+        )
+        Text(
+            stringResource(R.string.about_thanks),
             color = TextPrimary, fontSize = 14.sp,
         )
         Text(stringResource(R.string.about_ext_label), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 6.dp))

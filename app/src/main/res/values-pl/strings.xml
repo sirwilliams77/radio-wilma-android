@@ -68,6 +68,7 @@
     <string name="about_version">Wersja %1$s</string>
     <string name="about_author">Autor i właściciel projektu: Sir Williams, © 2026. Program jest wolnym oprogramowaniem na licencji GNU GPL v3 (pełny tekst w pliku LICENSE w kodzie źródłowym). Oprogramowanie jest dostarczane bez gwarancji.</string>
     <string name="about_ai">Kod, dokumentacja i makieta powstały z pomocą asystenta AI (Claude, Anthropic); całość została zaprojektowana, przetestowana i jest wydawana przez autora.</string>
+    <string name="about_thanks">Podziękowania dla MARIO za testowanie kolejnych wersji i cenne uwagi.</string>
     <string name="about_ext_label">ELEMENTY ZEWNĘTRZNE</string>
     <string name="about_ext_stations">Katalog stacji: radio-browser.info (dane społecznościowe, bez gwarancji; logo i nazwy stacji należą do nadawców)</string>
     <string name="about_ext_weather">Dane pogodowe: Open-Meteo.com, CC BY 4.0</string>
@@ -221,4 +222,15 @@
     <string name="csv_clear_note">Lista zostanie pusta. Wcześniej zapisze się kopia, którą można przywrócić w oknie pliku z listą stacji.</string>
     <string name="csv_clear_do">Tak, wyczyść listę</string>
     <string name="csv_cleared">Lista jest pusta.</string>
+    <string name="csv_scan">Skanuj kod QR</string>
+    <string name="csv_paste">Wklej link</string>
+    <string name="csv_scan_fail">Nie udało się zeskanować kodu. Wklej link zamiast tego.</string>
+    <string name="link_paste_title">LINK Z LISTĄ</string>
+    <string name="link_paste_hint">Wklej link ze strony tkiedrowicz.pl/listalista</string>
+    <string name="link_paste_ok">Wczytaj</string>
+    <string name="link_bad">To nie jest link z listą stacji.</string>
+    <string name="label_vinyl">WINYL I KOREKTOR</string>
+    <string name="vinyl_show">Pokaż</string>
+    <string name="vinyl_hide">Ukryj</string>
+    <string name="vinyl_note">Po ukryciu stacja i „Teraz gra” na ekranie głównym zajmują wolne miejsce.</string>
 </resources>

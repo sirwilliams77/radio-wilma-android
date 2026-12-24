@@ -14,8 +14,8 @@ android {
         applicationId = "pl.tkiedrowicz.radiowilma"
         minSdk = 26
         targetSdk = 34
-        versionCode = 11
-        versionName = "1.5.1"
+        versionCode = 12
+        versionName = "1.5.2"
     }
 
     buildTypes {
@@ -58,4 +58,7 @@ dependencies {
     implementation("androidx.media3:media3-session:1.4.1")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // QR code scanner without the camera permission (needs Google Play services)
+    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }

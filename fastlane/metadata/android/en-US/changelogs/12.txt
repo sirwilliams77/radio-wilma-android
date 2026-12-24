@@ -1,0 +1,1 @@
+Version 1.5.2: load a station list from tkiedrowicz.pl/listalista (scan a QR code or paste a link), new "Vinyl and equaliser" setting (a bigger station and Now playing tile when hidden), more room for long place names in the weather tile, removed the "stream data" line.

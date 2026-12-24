@@ -1,0 +1,1 @@
+Wersja 1.5.2: wczytywanie listy stacji ze strony tkiedrowicz.pl/listalista (skanowanie kodu QR i wklejanie linku), ustawienie "Winyl i korektor" (po ukryciu wieksza stacja i "Teraz gra"), wiecej miejsca na dlugie nazwy miejscowosci przy pogodzie, usunieta linia "dane ze strumienia".

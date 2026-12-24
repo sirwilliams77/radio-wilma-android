@@ -5,12 +5,14 @@ package pl.tkiedrowicz.radiowilma
 import androidx.compose.ui.res.stringResource
 import androidx.annotation.StringRes
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +56,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import pl.tkiedrowicz.radiowilma.ui.Background
+import pl.tkiedrowicz.radiowilma.ui.CsvImportDialog
 import pl.tkiedrowicz.radiowilma.ui.LocalPalette
 import pl.tkiedrowicz.radiowilma.ui.PlayerScreen
 import pl.tkiedrowicz.radiowilma.ui.SearchScreen
@@ -78,6 +81,21 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         askForNotifications()
         setContent { WilmaApp() }
+        if (savedInstanceState == null) handleLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLink(intent)
+    }
+
+    private val linkVm: MainViewModel by viewModels()
+
+    /** A link from the "send to phone" web page opens the import window. */
+    private fun handleLink(i: Intent?) {
+        val d = i?.data ?: return
+        if (i.action == Intent.ACTION_VIEW && d.host == "tkiedrowicz.pl") linkVm.importFromLink(d)
     }
 
     /** From Android 13 the notification with the playback controls needs a permission. */
@@ -131,6 +149,28 @@ private fun WilmaApp(vm: MainViewModel = viewModel()) {
                 Column(Modifier.fillMaxSize().background(Background)) {
                     Box(Modifier.weight(1f)) { screen() }
                     NavBar(selected = tab, onSelect = onSelect)
+                }
+            }
+            val linkRows by vm.linkRows.collectAsState()
+            val favs by vm.favorites.collectAsState()
+            val linkCtx = LocalContext.current
+            val pending = linkRows
+            if (pending != null) {
+                if (pending.isEmpty()) {
+                    android.widget.Toast.makeText(linkCtx, linkCtx.getString(R.string.link_bad), android.widget.Toast.LENGTH_LONG).show()
+                    vm.clearLinkRows()
+                } else {
+                    CsvImportDialog(
+                        parsed = pending,
+                        existing = favs,
+                        onApply = { rows, append ->
+                            val n = vm.csvApply(rows, append)
+                            android.widget.Toast.makeText(linkCtx, linkCtx.getString(R.string.csv_done, n), android.widget.Toast.LENGTH_SHORT).show()
+                            vm.clearLinkRows()
+                            tab = Tab.STATIONS
+                        },
+                        onDismiss = { vm.clearLinkRows() },
+                    )
                 }
             }
         }

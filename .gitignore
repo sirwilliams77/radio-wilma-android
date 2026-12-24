@@ -18,3 +18,4 @@ app/build/
 /screens/
 /keystore.properties
 /app/release/
+/_backup_*/

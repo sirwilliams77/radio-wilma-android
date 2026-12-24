@@ -84,6 +84,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _themeName = MutableStateFlow(prefs.themeName)
     val themeName: StateFlow<String> = _themeName.asStateFlow()
 
+    private val _showVinyl = MutableStateFlow(prefs.showVinyl)
+    val showVinyl: StateFlow<Boolean> = _showVinyl.asStateFlow()
+
     private val _search = MutableStateFlow(SearchUi())
     val search: StateFlow<SearchUi> = _search.asStateFlow()
 
@@ -207,6 +210,61 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 } catch (_: Exception) { null }
             }
             done(rows)
+        }
+    }
+
+    private val _linkRows = MutableStateFlow<List<CsvRow>?>(null)
+
+    /** A station list that arrived in a link (null = nothing waiting, empty = the link was unreadable). */
+    val linkRows: StateFlow<List<CsvRow>?> = _linkRows.asStateFlow()
+
+    fun clearLinkRows() {
+        _linkRows.value = null
+    }
+
+    /** Reads https://tkiedrowicz.pl/listalista#l=<deflate+base64url> (or #u=<base64url>) sent from the web page. */
+    fun importFromLink(uri: android.net.Uri, strict: Boolean = false) {
+        val frag = uri.fragment
+        if (frag == null || frag.length < 3 || frag[1] != '=') {
+            // From a scan or a pasted text the person expects an answer; a plain link opened from outside is ignored.
+            if (strict) _linkRows.value = emptyList()
+            return
+        }
+        val kind = frag[0]
+        val payload = frag.substring(2)
+        viewModelScope.launch {
+            val rows = withContext(Dispatchers.IO) {
+                try {
+                    val bytes = android.util.Base64.decode(payload, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP)
+                    val data = when (kind) {
+                        'l' -> inflateRaw(bytes)
+                        'u' -> bytes
+                        else -> return@withContext null
+                    }
+                    StationCsv.parse(data.toString(Charsets.UTF_8))
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            _linkRows.value = rows ?: emptyList()
+        }
+    }
+
+    private fun inflateRaw(bytes: ByteArray): ByteArray {
+        val inf = java.util.zip.Inflater(true)
+        try {
+            inf.setInput(bytes)
+            val out = java.io.ByteArrayOutputStream()
+            val buf = ByteArray(4096)
+            while (!inf.finished()) {
+                val n = inf.inflate(buf)
+                if (n == 0 && (inf.needsInput() || inf.needsDictionary())) break
+                out.write(buf, 0, n)
+                if (out.size() > 512 * 1024) throw java.io.IOException("too big")
+            }
+            return out.toByteArray()
+        } finally {
+            inf.end()
         }
     }
 
@@ -495,6 +553,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     // ----- look -----
+
+    fun setShowVinyl(show: Boolean) {
+        prefs.showVinyl = show
+        _showVinyl.value = show
+    }
 
     fun setTheme(name: String) {
         prefs.themeName = name
