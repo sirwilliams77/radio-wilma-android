@@ -233,4 +233,46 @@
     <string name="vinyl_show">Show</string>
     <string name="vinyl_hide">Hide</string>
     <string name="vinyl_note">When hidden, the station and Now playing tiles on the main screen use the free space.</string>
+    <string name="label_eq">EQUALISER STYLE</string>
+    <string name="eq_0">Segments (classic)</string>
+    <string name="eq_1">Smooth bars</string>
+    <string name="eq_2">Thin needles</string>
+    <string name="eq_3">Mirror</string>
+    <string name="eq_4">Dots</string>
+    <string name="eq_5">Wave</string>
+    <string name="eq_6">Accent-colour segments</string>
+    <string name="eq_note">Changes at once. The bars follow the sound of the station (when the audio format allows it) and are visible when the vinyl and equaliser are not hidden.</string>
+
+    <!-- 1.6.0: custom colour theme -->
+    <string name="theme_custom">Custom</string>
+    <string name="label_custom">YOUR THEME</string>
+    <string name="ce_note">Tap an element to change its colour. Changes work at once and are kept in the phone. The theme code can be sent to another phone.</string>
+    <string name="ce_start">Start from the theme (its colours are copied):</string>
+    <string name="ce_bg">Background</string>
+    <string name="ce_text">Main text</string>
+    <string name="ce_text2">Secondary text</string>
+    <string name="ce_clock">Clock</string>
+    <string name="ce_accent">Accent</string>
+    <string name="ce_station">Station</string>
+    <string name="ce_title">Track title</string>
+    <string name="ce_label">Captions</string>
+    <string name="ce_artist">Artist</string>
+    <string name="ce_frame">Frame</string>
+    <string name="ce_divider">Divider line</string>
+    <string name="ce_eq_low">Equalizer: low</string>
+    <string name="ce_eq_mid">Equalizer: middle</string>
+    <string name="ce_eq_high">Equalizer: high</string>
+    <string name="ce_hue">Hue</string>
+    <string name="ce_sat">Saturation</string>
+    <string name="ce_val">Brightness</string>
+    <string name="ce_hex">Colour code (#RRGGBB)</string>
+    <string name="ce_reset">Reset</string>
+    <string name="ce_copy">Copy code</string>
+    <string name="ce_paste">Paste code</string>
+    <string name="ce_copied">Theme code copied</string>
+    <string name="ce_bad_code">There is no valid theme code in the clipboard</string>
+    <string name="ce_apply_title">APPLY THIS THEME?</string>
+    <string name="ce_apply_text">It replaces the colours of your Custom theme.</string>
+    <string name="ce_apply">Apply</string>
+    <string name="ce_low_contrast">Hard to see on the background: %1$s</string>
 </resources>

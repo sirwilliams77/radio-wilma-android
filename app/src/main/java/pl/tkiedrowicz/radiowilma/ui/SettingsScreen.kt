@@ -167,7 +167,9 @@ private fun LookContent(vm: MainViewModel) {
             for (t in Themes) {
                 Chip(themeLabel(t.name), t.name == selected, { vm.setTheme(t.name) })
             }
+            Chip(stringResource(R.string.theme_custom), selected == CUSTOM_THEME, { vm.setTheme(CUSTOM_THEME) })
         }
+        if (selected == CUSTOM_THEME) CustomThemeEditor(vm)
         Text(
             stringResource(R.string.theme_note),
             color = p.label, fontSize = 12.sp,
@@ -180,6 +182,16 @@ private fun LookContent(vm: MainViewModel) {
         }
         Text(
             stringResource(R.string.vinyl_note),
+            color = p.label, fontSize = 12.sp,
+        )
+        val eqStyle by vm.eqStyle.collectAsState()
+        val eqNames = listOf(R.string.eq_0, R.string.eq_1, R.string.eq_2, R.string.eq_3, R.string.eq_4, R.string.eq_5, R.string.eq_6)
+        Text(stringResource(R.string.label_eq), color = p.label, fontSize = 11.sp, letterSpacing = 3.sp)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            eqNames.forEachIndexed { i, id -> Chip(stringResource(id), eqStyle == i, { vm.setEqStyle(i) }) }
+        }
+        Text(
+            stringResource(R.string.eq_note),
             color = p.label, fontSize = 12.sp,
         )
     }
@@ -455,12 +467,13 @@ private fun OrbitLogo() {
 }
 
 @Composable
-private fun themeLabel(name: String): String = stringResource(
+fun themeLabel(name: String): String = stringResource(
     when (name) {
         "Bursztynowy" -> R.string.theme_amber
         "Zielony retro" -> R.string.theme_green
         "Biało-szary" -> R.string.theme_white
         "Czerwony" -> R.string.theme_red
+        CUSTOM_THEME -> R.string.theme_custom
         else -> R.string.theme_blue
     }
 )

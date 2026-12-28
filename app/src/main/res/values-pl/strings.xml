@@ -233,4 +233,46 @@
     <string name="vinyl_show">Pokaż</string>
     <string name="vinyl_hide">Ukryj</string>
     <string name="vinyl_note">Po ukryciu stacja i „Teraz gra” na ekranie głównym zajmują wolne miejsce.</string>
+    <string name="label_eq">STYL EQUALIZERA</string>
+    <string name="eq_0">Segmenty (klasyczny)</string>
+    <string name="eq_1">Gładkie słupki</string>
+    <string name="eq_2">Cienkie igły</string>
+    <string name="eq_3">Lustro</string>
+    <string name="eq_4">Kropki</string>
+    <string name="eq_5">Fala</string>
+    <string name="eq_6">Segmenty w kolorze akcentu</string>
+    <string name="eq_note">Zmiana działa od razu. Słupki podążają za dźwiękiem stacji (jeśli pozwala na to format dźwięku) i są widoczne, gdy winyl i korektor nie są ukryte.</string>
+
+    <!-- 1.6.0: custom colour theme -->
+    <string name="theme_custom">Własny</string>
+    <string name="label_custom">TWÓJ MOTYW</string>
+    <string name="ce_note">Dotknij elementu, aby zmienić jego kolor. Zmiany działają od razu i zapisują się w telefonie. Kod motywu można wysłać na inny telefon.</string>
+    <string name="ce_start">Zacznij od motywu (jego kolory zostaną skopiowane):</string>
+    <string name="ce_bg">Tło</string>
+    <string name="ce_text">Tekst główny</string>
+    <string name="ce_text2">Tekst pomocniczy</string>
+    <string name="ce_clock">Zegar</string>
+    <string name="ce_accent">Akcent</string>
+    <string name="ce_station">Stacja</string>
+    <string name="ce_title">Tytuł utworu</string>
+    <string name="ce_label">Napisy</string>
+    <string name="ce_artist">Wykonawca</string>
+    <string name="ce_frame">Ramka</string>
+    <string name="ce_divider">Linia podziału</string>
+    <string name="ce_eq_low">Equalizer: dół</string>
+    <string name="ce_eq_mid">Equalizer: środek</string>
+    <string name="ce_eq_high">Equalizer: góra</string>
+    <string name="ce_hue">Odcień</string>
+    <string name="ce_sat">Nasycenie</string>
+    <string name="ce_val">Jasność</string>
+    <string name="ce_hex">Kod koloru (#RRGGBB)</string>
+    <string name="ce_reset">Przywróć</string>
+    <string name="ce_copy">Kopiuj kod</string>
+    <string name="ce_paste">Wklej kod</string>
+    <string name="ce_copied">Skopiowano kod motywu</string>
+    <string name="ce_bad_code">W schowku nie ma poprawnego kodu motywu</string>
+    <string name="ce_apply_title">ZASTOSOWAĆ TEN MOTYW?</string>
+    <string name="ce_apply_text">Zastąpi kolory Twojego motywu Własny.</string>
+    <string name="ce_apply">Zastosuj</string>
+    <string name="ce_low_contrast">Słabo widoczne na tle: %1$s</string>
 </resources>

@@ -44,7 +44,8 @@ import kotlinx.coroutines.delay
 import pl.tkiedrowicz.radiowilma.ui.Background
 import pl.tkiedrowicz.radiowilma.ui.LocalPalette
 import pl.tkiedrowicz.radiowilma.ui.TextPrimary
-import pl.tkiedrowicz.radiowilma.ui.paletteByName
+import pl.tkiedrowicz.radiowilma.ui.LiveTheme
+import pl.tkiedrowicz.radiowilma.ui.resolvePalette
 
 /**
  * The screen shown when an alarm rings: over the lock screen, turns the display on, big clock and the buttons
@@ -76,11 +77,12 @@ class AlarmActivity : ComponentActivity() {
         val id = intent.getIntExtra(AlarmScheduler.EXTRA_ID, AlarmScheduler.TEST_ID)
         val station = intent.getStringExtra(EXTRA_STATION).orEmpty()
         val prefs = Prefs(this)
-        val palette = paletteByName(prefs.themeName)
+        val palette = resolvePalette(prefs)
+        LiveTheme.palette = palette
         val snooze = prefs.alarmSettings.snoozeMinutes
         setContent {
             CompositionLocalProvider(LocalPalette provides palette) {
-                MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, background = Background, surface = Background)) {
+                MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.background)) {
                     var now by remember { mutableStateOf(System.currentTimeMillis()) }
                     LaunchedEffect(Unit) {
                         while (true) {

@@ -1,0 +1,1 @@
+Version 1.5.3: the equaliser shows the real spectrum of the station (no microphone permission) and has 7 styles to choose from: Settings, Look, Equaliser style (mirror by default).

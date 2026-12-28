@@ -5,6 +5,11 @@ package pl.tkiedrowicz.radiowilma
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import pl.tkiedrowicz.radiowilma.ui.CUSTOM_THEME
+import pl.tkiedrowicz.radiowilma.ui.Themes
+import pl.tkiedrowicz.radiowilma.ui.WilmaPalette
+import pl.tkiedrowicz.radiowilma.ui.parseThemeCode
+import pl.tkiedrowicz.radiowilma.ui.toCode
 
 /** Settings and favourites kept in SharedPreferences. */
 class Prefs(context: Context) {
@@ -95,10 +100,28 @@ class Prefs(context: Context) {
         get() = sp.getString("theme", "Niebieski") ?: "Niebieski"
         set(value) = sp.edit().putString("theme", value).apply()
 
+    /** Colours of the custom theme as a theme code (WILMA1-...). */
+    var customCode: String
+        get() = sp.getString("custom_theme", null) ?: Themes[0].toCode()
+        set(value) = sp.edit().putString("custom_theme", value).apply()
+
+    /** The ready-made theme that the custom one was started from ("Reset" goes back to it). */
+    var customBase: String
+        get() = sp.getString("custom_base", "Niebieski") ?: "Niebieski"
+        set(value) = sp.edit().putString("custom_base", value).apply()
+
+    val customPalette: WilmaPalette
+        get() = (parseThemeCode(customCode) ?: Themes[0]).copy(name = CUSTOM_THEME)
+
     /** Show the vinyl and the equaliser tile on the main screen (off = a bigger station and "now playing"). */
     var showVinyl: Boolean
         get() = sp.getBoolean("show_vinyl", true)
         set(value) = sp.edit().putBoolean("show_vinyl", value).apply()
+
+    /** Equaliser drawing style 0..6 (the same numbers as in the Radio Wilma devices); 3 = mirror. */
+    var eqStyle: Int
+        get() = sp.getInt("eq_style", 3).coerceIn(0, 6)
+        set(value) = sp.edit().putInt("eq_style", value.coerceIn(0, 6)).apply()
 
     /** App language: "pl" (default), "en", or "" = follow the system language. */
     var language: String

@@ -25,6 +25,15 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
+import pl.tkiedrowicz.radiowilma.ui.CUSTOM_THEME
+import pl.tkiedrowicz.radiowilma.ui.LiveTheme
+import pl.tkiedrowicz.radiowilma.ui.WilmaPalette
+import pl.tkiedrowicz.radiowilma.ui.Themes
+import pl.tkiedrowicz.radiowilma.ui.parseThemeCode
+import pl.tkiedrowicz.radiowilma.ui.paletteByName
+import pl.tkiedrowicz.radiowilma.ui.resolvePalette
+import pl.tkiedrowicz.radiowilma.ui.toCode
+import pl.tkiedrowicz.radiowilma.ui.withColor
 
 data class SearchUi(
     val query: String = "",
@@ -84,8 +93,26 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _themeName = MutableStateFlow(prefs.themeName)
     val themeName: StateFlow<String> = _themeName.asStateFlow()
 
+    private val _palette = MutableStateFlow(resolvePalette(prefs))
+    /** The colours that are on the screen (a ready-made theme or the custom one). */
+    val palette: StateFlow<WilmaPalette> = _palette.asStateFlow()
+
+    private val _custom = MutableStateFlow(prefs.customPalette)
+    /** Colours of the custom theme "Własny" (edited in Settings > Look). */
+    val customPalette: StateFlow<WilmaPalette> = _custom.asStateFlow()
+
+    private val _customBase = MutableStateFlow(prefs.customBase)
+    val customBase: StateFlow<String> = _customBase.asStateFlow()
+
+    init {
+        LiveTheme.palette = _palette.value
+    }
+
     private val _showVinyl = MutableStateFlow(prefs.showVinyl)
     val showVinyl: StateFlow<Boolean> = _showVinyl.asStateFlow()
+
+    private val _eqStyle = MutableStateFlow(prefs.eqStyle)
+    val eqStyle: StateFlow<Int> = _eqStyle.asStateFlow()
 
     private val _search = MutableStateFlow(SearchUi())
     val search: StateFlow<SearchUi> = _search.asStateFlow()
@@ -559,9 +586,52 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _showVinyl.value = show
     }
 
+    fun setEqStyle(style: Int) {
+        val v = style.coerceIn(0, 6)
+        prefs.eqStyle = v
+        _eqStyle.value = v
+    }
+
     fun setTheme(name: String) {
         prefs.themeName = name
         _themeName.value = name
+        applyPalette()
+    }
+
+    private fun applyPalette() {
+        val p = resolvePalette(prefs)
+        _palette.value = p
+        LiveTheme.palette = p
+    }
+
+    private fun saveCustom(p: WilmaPalette) {
+        prefs.customCode = p.toCode()
+        _custom.value = prefs.customPalette
+        applyPalette()
+    }
+
+    /** Changes one colour (index as in [WilmaPalette.colorList]) of the custom theme. */
+    fun setCustomColor(index: Int, color: androidx.compose.ui.graphics.Color) {
+        saveCustom(_custom.value.withColor(index, color))
+    }
+
+    /** Starts the custom theme from a ready-made one (its colours are copied). */
+    fun setCustomBase(name: String) {
+        prefs.customBase = name
+        _customBase.value = name
+        saveCustom(paletteByName(name))
+    }
+
+    /** Goes back to the colours of the theme the custom one was started from. */
+    fun resetCustom() = setCustomBase(prefs.customBase)
+
+    fun customCode(): String = _custom.value.toCode()
+
+    /** Applies a theme code; false when the code is not valid. */
+    fun applyCustomCode(code: String): Boolean {
+        val p = parseThemeCode(code) ?: return false
+        saveCustom(p)
+        return true
     }
 
     // ----- weather -----

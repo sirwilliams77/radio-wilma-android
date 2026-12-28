@@ -1,0 +1,1 @@
+Version 1.6.0: new Custom theme. Settings, Look, Custom: change every colour of the app (background, text, clock, accent, frame, equaliser and more) with sliders or an #RRGGBB code, start from any theme, a Reset button, and copy/paste of the theme code between phones.

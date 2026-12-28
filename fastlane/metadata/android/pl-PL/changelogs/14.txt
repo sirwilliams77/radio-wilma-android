@@ -1,0 +1,1 @@
+Wersja 1.6.0: nowy motyw Wlasny. Ustawienia, Wyglad, Wlasny: zmiana kazdego koloru aplikacji (tlo, tekst, zegar, akcent, ramka, equalizer i inne) suwakami lub kodem #RRGGBB, start od dowolnego motywu, przycisk Przywroc oraz kopiowanie i wklejanie kodu motywu miedzy telefonami.

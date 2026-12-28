@@ -2,7 +2,7 @@
 
 Aplikacja radia internetowego na telefon w stylu serii **Radio Wilma 4.0** (ESP32-S3): czarne tło, niebieskie ramki, duży zegar, pogoda, wirujący winyl, equalizer, ulubione stacje, wyszukiwarka w katalogu radio-browser.info i motywy kolorów takie same jak w panelu WWW radia.
 
-Wersja **1.5.2**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
+Wersja **1.6.0**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
 
 > Kod, dokumentacja i makieta powstały z pomocą asystenta AI (Claude, Anthropic); całość została zaprojektowana, przetestowana i jest wydawana przez autora.
 
@@ -24,19 +24,19 @@ Wersja **1.5.2**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICEN
 - **Szukaj:** logo stacji widać już na liście wyników (jak w Radio Wilma Player), więc łatwo wybrać właściwą stację o podobnej nazwie; katalog radio-browser.info (tylko sprawdzone, działające strumienie, bez HLS i playlist, jak w radiu Wilma 4.0), filtry kraju, gatunku i minimalnej jakości; „Graj” albo „Dodaj do ulubionych”.
 - **Język:** interfejs po polsku i po angielsku; wybór w Ustawieniach (Polski, English albo język systemu), zmiana od razu. Domyślnie polski. Nazwy stacji i tytuły utworów pochodzą ze strumieni i nie są tłumaczone.
 - **Aktualizacje:** w Ustawienia → O aplikacji jest przycisk „Sprawdź aktualizację”: aplikacja pyta GitHub o najnowsze wydanie (tylko po dotknięciu przycisku) i, gdy jest nowsza wersja, otwiera stronę pobierania na tkiedrowicz.pl. Niczego nie instaluje sama.
-- **Wygląd:** pięć motywów (Niebieski, Bursztynowy, Zielony retro, Biało-szary, Czerwony), jak w panelu radia.
+- **Wygląd:** pięć motywów (Niebieski, Bursztynowy, Zielony retro, Biało-szary, Czerwony), jak w panelu radia, oraz motyw **Własny**: edytor 14 kolorów (tło, tekst, zegar, akcent, stacja, tytuł, napisy, wykonawca, ramka, linia podziału, equalizer dół/środek/góra) z suwakami odcień/nasycenie/jasność i polem na kod #RRGGBB, start od dowolnego motywu, przycisk Przywróć oraz kopiowanie i wklejanie kodu motywu (`WILMA1-…`) między telefonami.
 - **Pogoda:** wpisz miejscowość (przy kilku trafieniach wybierasz z listy), podaj **współrzędne** (z przyciskiem „Wklej ze schowka”, np. skopiowane z Map Google) albo dotknij **„Użyj mojej lokalizacji”**; dane z Open-Meteo, odświeżanie co 20 minut; realistyczne ikony pogody (dzień i noc) wygenerowane z pomocą AI.
 - **Wyłącznik czasowy:** 15, 30, 45, 60, 90 lub 120 minut.
 - **O aplikacji:** duże logo Radio Wilma z napisem autora krążącym wokół niego, wersja i licencje.
 
 Ograniczenia pierwszej wersji:
 
-- Equalizer jest **animowany dla ozdoby**: Android nie daje widma strumienia bez zgody na mikrofon, więc słupki nie odzwierciedlają dokładnie dźwięku.
+- **Equalizer pokazuje prawdziwe widmo** odtwarzanej stacji: analizator (FFT, 15 pasm) działa w torze audio odtwarzacza i **nie wymaga zgody na mikrofon**. Wybór wyglądu: Ustawienia → Wygląd → „Styl equalizera” (7 stylów jak w radiu Wilma: segmenty, gładkie słupki, cienkie igły, lustro, kropki, fala, segmenty w kolorze akcentu; domyślnie lustro). Gdy format dźwięku nie pozwala na analizę, słupki są animowane dla ozdoby.
 - Logo z katalogu bywa nieaktualne lub go brakuje (wtedy zostaje kółko z inicjałami albo logo wgrane ręcznie). Zmiana logo grającej właśnie stacji pojawia się na ekranie blokady po jej ponownym włączeniu.
 - Stacje, które nie wysyłają tytułów utworów w strumieniu, pokazują „Brak informacji o utworze”.
 - Nie ma jeszcze sterowania radiem Wilma przez sieć ani importu i eksportu listy stacji. To plan na kolejne wersje.
 - **Budzik na telefonach z agresywnym oszczędzaniem baterii** (Xiaomi, Samsung, Huawei i inne) może wymagać wyłączenia optymalizacji baterii dla aplikacji (w ustawieniach budzika jest przycisk do tego). Zachowanie zależy od telefonu i nakładki producenta.
-- Edycja pojedynczych kolorów (poza motywami) jeszcze nie jest dostępna.
+- Kolory motywu Własny dotyczą ekranów aplikacji i alarmu; powiadomienie i ekran blokady są systemowe.
 
 ## Jak zbudować i zainstalować
 

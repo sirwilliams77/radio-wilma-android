@@ -160,6 +160,7 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
     val weather by vm.weather.collectAsState()
     val logos by vm.logos.collectAsState()
     val showVinyl by vm.showVinyl.collectAsState()
+    val eqStyle by vm.eqStyle.collectAsState()
     val station = state.station
 
     var showPicker by remember { mutableStateOf(false) }
@@ -341,7 +342,7 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
                 Vinyl(state.isPlaying, Modifier.align(Alignment.Center).size(if (landscape) 56.dp else 76.dp))
             }
             Tile(Modifier.weight(1f).fillMaxSize()) {
-                Equalizer(state.isPlaying, Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp))
+                Equalizer(eqStyle, state.isPlaying, Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp))
             }
         }
     }

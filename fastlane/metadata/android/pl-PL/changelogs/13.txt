@@ -1,0 +1,1 @@
+Wersja 1.5.3: equalizer pokazuje prawdziwe widmo odtwarzanej stacji (bez zgody na mikrofon) i ma 7 stylow do wyboru: Ustawienia, Wyglad, Styl equalizera (domyslnie lustro).

@@ -195,43 +195,6 @@ fun Vinyl(playing: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Decorative spectrum: Android gives no spectrum of a stream without microphone permission, so the bars are animated. */
-@Composable
-fun Equalizer(playing: Boolean, modifier: Modifier = Modifier) {
-    val p = LocalPalette.current
-    val bars = remember { mutableStateListOf<Float>().apply { repeat(16) { add(0.08f) } } }
-    LaunchedEffect(playing) {
-        while (true) {
-            for (i in bars.indices) {
-                val target = if (playing) 0.10f + Random.nextFloat() * 0.90f else 0.05f
-                bars[i] = bars[i] * 0.45f + target * 0.55f
-            }
-            delay(110)
-        }
-    }
-    Canvas(modifier) {
-        val count = bars.size
-        val gap = 3.dp.toPx()
-        val barW = (size.width - gap * (count - 1)) / count
-        val seg = 5.dp.toPx()
-        val segGap = 2.dp.toPx()
-        val maxSegs = (size.height / (seg + segGap)).toInt().coerceAtLeast(1)
-        for (i in 0 until count) {
-            val on = (bars[i] * maxSegs).toInt().coerceIn(0, maxSegs)
-            for (s in 0 until on) {
-                val f = (s + 1f) / maxSegs
-                val color = when {
-                    f < 0.5f -> p.eqLow
-                    f < 0.78f -> p.eqMid
-                    else -> p.eqHigh
-                }
-                val y = size.height - (s + 1) * (seg + segGap) + segGap
-                drawRect(color, Offset(i * (barW + gap), y), Size(barW, seg))
-            }
-        }
-    }
-}
-
 // ---------- weather icons ----------
 
 enum class WeatherKind { CLEAR, PARTLY, CLOUDY, FOG, RAIN, SNOW, STORM }

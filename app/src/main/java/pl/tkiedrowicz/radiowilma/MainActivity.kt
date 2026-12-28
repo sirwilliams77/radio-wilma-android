@@ -110,8 +110,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun WilmaApp(vm: MainViewModel = viewModel()) {
-    val themeName by vm.themeName.collectAsState()
-    val palette = paletteByName(themeName)
+    val palette by vm.palette.collectAsState()
     var tab by rememberSaveable { mutableStateOf(Tab.PLAYER) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
 
@@ -126,7 +125,7 @@ private fun WilmaApp(vm: MainViewModel = viewModel()) {
     }
 
     CompositionLocalProvider(LocalPalette provides palette) {
-        MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, background = Background, surface = Background)) {
+        MaterialTheme(colorScheme = darkColorScheme(primary = palette.accent, background = palette.background, surface = palette.background)) {
             val onSelect: (Tab) -> Unit = {
                 if (it == Tab.SETTINGS && tab == Tab.SETTINGS) settingsPage = null
                 tab = it
