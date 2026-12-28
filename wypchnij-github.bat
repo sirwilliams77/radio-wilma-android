@@ -16,10 +16,10 @@ git status --short
 echo.
 echo Do repozytorium nie trafia: _backup_*, *.apk, app\release, NOTATKI, klucze (.gitignore).
 echo.
-choice /c TN /m "Zrobic commit Wersja 1.6.0 i wypchnac na GitHub (main)"
+choice /c TN /m "Zrobic commit Wersja 1.6.1 i wypchnac na GitHub (main)"
 if errorlevel 2 exit /b 0
 git add -A
-git commit -m "Wersja 1.6.0: motyw Wlasny z edytorem kolorow, style equalizera i prawdziwe widmo, lista stacji z kodu QR i linku" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
+git commit -m "Wersja 1.6.1: przewijanie dlugich napisow (stacja, wykonawca, tytul)" -m "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>"
 if errorlevel 1 (
   echo.
   echo BLAD commita - nic nie wypchnieto. Wyslij mi to okno.
@@ -34,6 +34,6 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo Gotowe. Na GitHubie powinien byc commit "Wersja 1.6.0".
+echo Gotowe. Na GitHubie powinien byc commit "Wersja 1.6.1".
 git log -1 --oneline
 pause

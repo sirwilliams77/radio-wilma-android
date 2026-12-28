@@ -1,0 +1,1 @@
+Wersja 1.6.1: dlugie napisy (nazwa stacji, wykonawca, tytul utworu) przewijaja sie poziomo jak w radiu Wilma zamiast byc ucinane.

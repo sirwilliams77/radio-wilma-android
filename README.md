@@ -2,7 +2,7 @@
 
 Aplikacja radia internetowego na telefon w stylu serii **Radio Wilma 4.0** (ESP32-S3): czarne tło, niebieskie ramki, duży zegar, pogoda, wirujący winyl, equalizer, ulubione stacje, wyszukiwarka w katalogu radio-browser.info i motywy kolorów takie same jak w panelu WWW radia.
 
-Wersja **1.6.0**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
+Wersja **1.6.1**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICENSE`).
 
 > Kod, dokumentacja i makieta powstały z pomocą asystenta AI (Claude, Anthropic); całość została zaprojektowana, przetestowana i jest wydawana przez autora.
 
@@ -31,6 +31,7 @@ Wersja **1.6.0**. Autor: **Sir Williams**. Licencja: **GNU GPL v3** (plik `LICEN
 
 Ograniczenia pierwszej wersji:
 
+- **Długie napisy się przewijają:** nazwa stacji, wykonawca i tytuł utworu, gdy nie mieszczą się w kafelku (po ewentualnym zmniejszeniu), płyną poziomo jak w radiu Wilma; krótkie stoją na środku.
 - **Equalizer pokazuje prawdziwe widmo** odtwarzanej stacji: analizator (FFT, 15 pasm) działa w torze audio odtwarzacza i **nie wymaga zgody na mikrofon**. Wybór wyglądu: Ustawienia → Wygląd → „Styl equalizera” (7 stylów jak w radiu Wilma: segmenty, gładkie słupki, cienkie igły, lustro, kropki, fala, segmenty w kolorze akcentu; domyślnie lustro). Gdy format dźwięku nie pozwala na analizę, słupki są animowane dla ozdoby.
 - Logo z katalogu bywa nieaktualne lub go brakuje (wtedy zostaje kółko z inicjałami albo logo wgrane ręcznie). Zmiana logo grającej właśnie stacji pojawia się na ekranie blokady po jej ponownym włączeniu.
 - Stacje, które nie wysyłają tytułów utworów w strumieniu, pokazują „Brak informacji o utworze”.

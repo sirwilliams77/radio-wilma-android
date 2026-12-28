@@ -1,0 +1,1 @@
+Version 1.6.1: long texts (station name, artist, track title) now scroll sideways like in the Radio Wilma devices instead of being cut off.

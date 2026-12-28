@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.background
 import androidx.compose.ui.res.painterResource
 import pl.tkiedrowicz.radiowilma.R
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -93,6 +95,8 @@ private class FitLine(
     val letterSpacing: Float = 0f,
     /** 1 = the size depends only on the height; below 1 = the line may also shrink (down to this share) to fit the width. */
     val minWidthScale: Float = 1f,
+    /** A line that is still too long after shrinking scrolls sideways (like in the radio) instead of ending with "...". */
+    val marquee: Boolean = false,
 )
 
 /**
@@ -100,6 +104,7 @@ private class FitLine(
  * and shrink together (down to 55%) when they do not, so that no line is cut off
  * on small tiles, tall screens or with a large system font.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun FitColumn(lines: List<FitLine>, modifier: Modifier = Modifier) {
     val measurer = rememberTextMeasurer()
@@ -137,16 +142,40 @@ private fun FitColumn(lines: List<FitLine>, modifier: Modifier = Modifier) {
         val k = if (need > avail && need > 0) maxOf(0.55f, avail * 0.92f / need) else 1f
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             for ((i, l) in visible.withIndex()) {
-                Text(
+                val finalSize = (l.size * ws[i] * k).sp
+                val finalSpacing = (l.letterSpacing * ws[i] * k).sp
+                val tooLong = l.marquee && availW > 0 && measurer.measure(
                     text = l.text,
-                    color = l.color,
-                    fontSize = (l.size * ws[i] * k).sp,
-                    fontWeight = l.weight,
-                    letterSpacing = (l.letterSpacing * ws[i] * k).sp,
-                    maxLines = l.maxLines,
+                    style = base.merge(TextStyle(fontSize = finalSize, fontWeight = l.weight, letterSpacing = finalSpacing)),
                     overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
+                    maxLines = l.maxLines,
+                    constraints = Constraints(maxWidth = availW),
+                ).hasVisualOverflow
+                if (tooLong) {
+                    // too long for the tile even after shrinking: one line that scrolls sideways
+                    Text(
+                        text = l.text,
+                        color = l.color,
+                        fontSize = finalSize,
+                        fontWeight = l.weight,
+                        letterSpacing = finalSpacing,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Clip,
+                        modifier = Modifier.fillMaxWidth().basicMarquee(iterations = Int.MAX_VALUE, initialDelayMillis = 1500, velocity = 40.dp),
+                    )
+                } else {
+                    Text(
+                        text = l.text,
+                        color = l.color,
+                        fontSize = finalSize,
+                        fontWeight = l.weight,
+                        letterSpacing = finalSpacing,
+                        maxLines = l.maxLines,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -308,7 +337,7 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
                     FitColumn(
                         listOf(
                             FitLine(stringResource(R.string.label_station), p.label, 11f, letterSpacing = 3f),
-                            FitLine(station?.name ?: stringResource(R.string.station_choose), p.station, nameSize, FontWeight.Bold, maxLines = if (big) 2 else 1, minWidthScale = if (big) 0.7f else 1f),
+                            FitLine(station?.name ?: stringResource(R.string.station_choose), p.station, nameSize, FontWeight.Bold, maxLines = if (big) 2 else 1, minWidthScale = if (big) 0.7f else 1f, marquee = true),
                             FitLine(station?.meta ?: "", p.label, if (big) 15f else 13f),
                         ),
                         Modifier.fillMaxSize().clickable(role = Role.Button) { showPicker = true }.padding(horizontal = 8.dp, vertical = 4.dp),
@@ -326,8 +355,8 @@ fun PlayerScreen(vm: MainViewModel, onExit: () -> Unit) {
                 when {
                     state.error != null -> add(FitLine(state.error ?: "", Color(0xFFEF4444), 16f, maxLines = 3))
                     state.artist.isNotEmpty() || state.title.isNotEmpty() -> {
-                        add(FitLine(state.artist, p.artist, if (landscape) 18f else 22f, FontWeight.Bold))
-                        add(FitLine(state.title, p.title, if (landscape) 16f else 20f, FontWeight.Medium, maxLines = if (landscape) 1 else 2))
+                        add(FitLine(state.artist, p.artist, if (landscape) 18f else 22f, FontWeight.Bold, marquee = true))
+                        add(FitLine(state.title, p.title, if (landscape) 16f else 20f, FontWeight.Medium, maxLines = if (landscape) 1 else 2, marquee = true))
                     }
                     else -> add(FitLine(noTrackText, p.label, 15f, maxLines = 2))
                 }
